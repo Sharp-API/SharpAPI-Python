@@ -2,6 +2,16 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
+## Unreleased
+
+### Fixed
+
+- SSE streams now resume after a reconnect instead of starting over. The stream keeps the `id:` of the last event received and sends it back as the `Last-Event-ID` header when `connect()` reconnects, and when `connect()` or `iter_events()` is called again on the same stream. The server then replays the events missed while disconnected. When it cannot (the id is too old, or the filters changed), the `connected` event says `resumed: false` with a `fallback_reason` and a full snapshot follows, ending in `snapshot:complete` with `mode: "full_resync"`: replace what you hold with it. Until now the SDK ignored the `id:` field, so every reconnect received a full snapshot. Events without an id (heartbeats, snapshot rows) leave the stored id unchanged, an empty `id:` clears it, and an event the connection loses before it is complete does not change it.
+
+### Added
+
+- `EventStream.last_event_id`: the id the stream will send as `Last-Event-ID` on its next connect, or `None`.
+
 ## 0.4.3 — 2026-11-24
 
 ### Added

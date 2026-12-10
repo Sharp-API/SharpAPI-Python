@@ -52,12 +52,28 @@ class EventStream:
         self._max_reconnects = max_reconnects
         self._handlers: dict[str, list[EventHandler]] = {}
         self._running = False
+        # Resume token: the value of the server's last ``id:`` field, sent back as
+        # ``Last-Event-ID`` on the next connect so the server replays what was
+        # missed instead of sending a full snapshot. Opaque to the SDK: the
+        # server's tokens look like ``<filter_hash>:s:<stream_id>`` (cross-process)
+        # or ``<filter_hash>:<seq>``, and either is sent back verbatim.
         self._last_event_id: str | None = None
         # SSE protocol: server sends `retry: <ms>` to advise reconnect delay.
         # SharpAPI emits `retry: 3000`. We honour it for the first few attempts,
         # then switch to exponential backoff capped at 30s if reconnects keep
         # failing — see connect().
         self._retry_ms = default_retry_ms
+
+    @property
+    def last_event_id(self) -> str | None:
+        """The resume token of the last event received, or ``None``.
+
+        Sent as the ``Last-Event-ID`` header when the stream reconnects (or when
+        ``connect()`` / ``iter_events()`` is called again on this stream), so the
+        server can resume from that event. Only events the server marks as
+        resumable carry an id; other events leave it unchanged.
+        """
+        return self._last_event_id
 
     def on(self, event_type: str, handler: EventHandler | None = None):
         """Register a handler for an event type. Can be used as a decorator.
@@ -113,6 +129,12 @@ class EventStream:
         the server's ``retry:`` hint (default 3 s, updated whenever the server
         sends a new value mid-stream). After that we switch to exponential
         backoff capped at 30 s so we don't hammer a persistently broken server.
+
+        Every reconnect sends the id of the last event received as
+        ``Last-Event-ID``. The server then replays the events missed while
+        disconnected, or, when it cannot (the id is too old, or the filters
+        changed), says so in the ``connected`` event (``resumed: false`` and a
+        ``fallback_reason``) and sends a full snapshot instead.
         """
         self._running = True
         reconnect_attempts = 0
@@ -170,13 +192,14 @@ class EventStream:
         with httpx.Client(timeout=httpx.Timeout(self._timeout, connect=10.0)) as http:
             with http.stream("GET", self._url, headers=headers) as response:
                 response.raise_for_status()
-                for event_type, data in _parse_sse(response.iter_lines()):
+                for event_type, data, event_id in _parse_sse(response.iter_lines()):
                     if not self._running:
                         break
                     if event_type == "__retry__":
                         # Server advised a new reconnect delay — store but don't dispatch.
                         self._retry_ms = data
                         continue
+                    self._track_event_id(event_id)
                     self._emit(event_type, data)
 
     def disconnect(self) -> None:
@@ -200,31 +223,50 @@ class EventStream:
         with httpx.Client(timeout=httpx.Timeout(self._timeout, connect=10.0)) as http:
             with http.stream("GET", self._url, headers=headers) as response:
                 response.raise_for_status()
-                for event_type, data in _parse_sse(response.iter_lines()):
+                for event_type, data, event_id in _parse_sse(response.iter_lines()):
                     if not self._running:
                         break
+                    self._track_event_id(event_id)
                     yield event_type, data
 
+    def _track_event_id(self, event_id: str | None) -> None:
+        # None: no id: field on this connection yet, so keep the token carried
+        # over from the previous connection. "": the server reset the id.
+        if event_id is not None:
+            self._last_event_id = event_id or None
 
-def _parse_sse(lines: Iterator[str]) -> Iterator[tuple[str, Any]]:
-    """Parse SSE text stream into (event_type, parsed_data) tuples.
 
-    Yields a synthetic ``("__retry__", int_ms)`` tuple when the server emits a
-    ``retry:`` field so the caller can update its reconnect delay.
+def _parse_sse(lines: Iterator[str]) -> Iterator[tuple[str, Any, str | None]]:
+    """Parse SSE text stream into (event_type, parsed_data, event_id) tuples.
+
+    ``event_id`` is the last event id as of this event, per the SSE spec: the
+    most recent ``id:`` field on this connection, whether or not this event
+    carried one (``""`` once the server sends an empty ``id:``), and ``None``
+    while no ``id:`` field has been seen on this connection. An event the
+    connection drops before its closing blank line is never yielded, so its id
+    is never reported.
+
+    Yields a synthetic ``("__retry__", int_ms, None)`` tuple when the server
+    emits a ``retry:`` field so the caller can update its reconnect delay.
     """
     event_type = "message"
     data_lines: list[str] = []
+    last_id: str | None = None
 
     for line in lines:
         if line.startswith("event:"):
             event_type = line[6:].strip()
         elif line.startswith("data:"):
             data_lines.append(line[5:].strip())
-        elif line.startswith("id:"):
-            pass  # Tracked by httpx/EventSource
+        elif line.startswith("id:") or line == "id":
+            value = line[3:]
+            if value.startswith(" "):
+                value = value[1:]
+            if "\0" not in value:  # The spec ignores an id holding NULL.
+                last_id = value
         elif line.startswith("retry:"):
             try:
-                yield "__retry__", int(line[6:].strip())
+                yield "__retry__", int(line[6:].strip()), None
             except ValueError:
                 pass  # Malformed retry: line — ignore.
         elif line == "" and data_lines:
@@ -234,6 +276,6 @@ def _parse_sse(lines: Iterator[str]) -> Iterator[tuple[str, Any]]:
                 parsed = json.loads(raw)
             except json.JSONDecodeError:
                 parsed = raw
-            yield event_type, parsed
+            yield event_type, parsed, last_id
             event_type = "message"
             data_lines = []
