@@ -34,6 +34,7 @@ from .models import (
     BestOddsSelection,
     ClosingSnapshot,
     Event,
+    EventDetail,
     EventOdds,
     EVOpportunity,
     GameState,
@@ -646,11 +647,15 @@ class _AsyncEventsResource:
         })
         return parse_response(data, Event)
 
-    async def get(self, event_id: str) -> Event:
-        """Get a specific event."""
+    async def get(self, event_id: str) -> EventDetail:
+        """Get a specific event, with counts per sportsbook and market.
+
+        A finished event has its final score in ``result``, on a key with the
+        Game State add-on or the Enterprise plan.
+        """
         data = await self._client._get(f"/events/{event_id}")
         raw = data.get("data", data)
-        return Event.model_validate(raw)
+        return EventDetail.model_validate(raw)
 
     async def markets(self, event_id: str) -> APIResponse[list[Market]]:
         """List the markets available on a specific event."""

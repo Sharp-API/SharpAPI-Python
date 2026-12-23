@@ -1,0 +1,32 @@
+{
+ "data":{
+  "id":"nba_grizzlies_raptors_2026-12-23_b3",
+  "external_ids":{"ballybet":"1028754287","bet105":"basketball_grizzlies_raptors_2026-12-23_b3"},
+  "sport":"basketball",
+  "league":"nba",
+  "home_team":"Memphis Grizzlies",
+  "away_team":"Toronto Raptors",
+  "start_time":"2026-12-24T01:00:00Z",
+  "status":"upcoming",
+  "season_type":"Regular Season",
+  "event_type":"fixture",
+  "is_live":false,
+  "live_book_count":0,
+  "books":[{"id":"draftkings","name":"DraftKings","market_count":128,"last_update":"2026-12-23T15:10:48.476321457Z"},{"id":"fanatics","name":"Fanatics","market_count":98,"last_update":"2026-12-23T15:10:49.490933147Z"},{"id":"sportzino","name":"Sportzino","market_count":68,"last_update":"2026-12-23T15:10:48.476332303Z"}],
+  "markets":[{"type":"correct_score","selection_count":300,"book_count":1},{"type":"1st_quarter_correct_score","selection_count":150,"book_count":1},{"type":"winning_margin","selection_count":130,"book_count":17}],
+  "home_competitors":[{"id":"memphis_grizzlies","numerical_id":227,"name":"Memphis Grizzlies","abbreviation":"MEM","logo":"https://cdn.sharpapi.io/teams/basketball/227.png","city":"Memphis","mascot":"Grizzlies","conference":"Western","division":"Southwest Division"}],
+  "away_competitors":[{"id":"toronto_raptors","numerical_id":400,"name":"Toronto Raptors","abbreviation":"TOR","logo":"https://cdn.sharpapi.io/teams/basketball/400.png","city":"Toronto","mascot":"Raptors","conference":"Eastern","division":"Atlantic Division"}],
+  "updated_at":"2026-12-21T08:13:52Z",
+  "season_year":"2026",
+  "season_week":"52",
+  "venue_name":"FedExForum",
+  "venue_location":"Memphis, TN, USA",
+  "venue_neutral":false,
+  "home_record":"20-11",
+  "away_record":"12-17",
+  "home_rotation_number":566,
+  "away_rotation_number":565,
+  "broadcast":"NBA League Pass"
+ },
+ "updated_at":"2026-12-23T15:11:00Z"
+}

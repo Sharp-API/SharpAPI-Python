@@ -1,7 +1,7 @@
 """A stand-in for the API, shared by the tests: every read address gives a recorded answer.
 
 ``fixtures/answers/`` has one real answer per call, cut down to a few rows and to the
-fields that the API documents.
+fields that the API documents. The two account answers are the documented examples.
 """
 
 import asyncio
@@ -18,15 +18,23 @@ from sharpapi import AsyncSharpAPI, SharpAPI
 
 ANSWERS = Path(__file__).parent / "fixtures" / "answers"
 EVENT_ID = "nba_grizzlies_raptors_2026-12-23_b3"
+FINAL_ID = "ebasketball_h2h_gg_league_-_4x5mins_miaheatdefiant_torraptorssaintjr_2026-12-23_b2"
 
 # Address below /api/v1, and the file with its answer.
 ADDRESSES = {
     "/odds": "odds",
+    "/odds/best": "odds_best",
     "/odds/comparison": "odds_comparison",
     "/odds/batch": "odds_batch",
     "/odds/closing": "odds_closing",
     "/opportunities/ev": "ev",
+    "/gamestate": "gamestate",
     "/events": "events",
+    f"/events/{EVENT_ID}": "event",
+    f"/events/{FINAL_ID}": "event_final",
+    f"/events/{EVENT_ID}/markets": "event_markets",
+    "/account": "account",
+    "/account/usage": "account_usage",
     "/sports": "sports",
     "/leagues": "leagues",
     "/sportsbooks": "sportsbooks",

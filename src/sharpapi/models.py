@@ -166,6 +166,9 @@ class ResponseMeta(BaseModel):
     pagination: Pagination | None = None
     #: Empty-result attribution; sent only when ``data`` came back empty.
     store: StoreReadiness | None = None
+    # ``odds.get()`` only: the sportsbooks that the request covers (``in_scope``)
+    # and the number of rows each one has on this page (``in_page``).
+    books: dict[str, Any] | None = None
     updated: str | None = None
     source: str | None = None
     last_update: str | None = None
@@ -253,7 +256,12 @@ class GameState(BaseModel):
     period/clock are picked from the most-advanced book. Not present on
     EV / arb / low-hold opportunity rows — correlate by ``event_id``.
 
-    ``extra="allow"`` lets adapter-specific fields pass through unchanged.
+    Which fields are sent depends on the sport; the rest are ``None``. A
+    finished game stays for a while with ``status="final"``, and a game that left
+    the live feed before its end was seen with ``status="unconfirmed"``: check
+    ``status`` before reading the score as a live one.
+
+    ``extra="allow"`` lets fields this model does not name pass through unchanged.
     """
 
     home_score: int | None = None
@@ -263,8 +271,72 @@ class GameState(BaseModel):
     home_team: str | None = None
     away_team: str | None = None
     sport: str | None = None
+    league: str | None = None
+    # True on a live game, False on a finished or unconfirmed one.
+    is_live: bool | None = None
     primary_book: str | None = None
     book_count: int | None = None
+    # Other event ids of this same game. Odds rows can carry any of them.
+    aliases: list[str] | None = None
+    # ``game_period`` as a number: "Q3" is 3, "T8" and "B8" are both 8.
+    period_number: int | None = None
+    last_play: str | None = None
+    # "home" or "away".
+    possession: str | None = None
+    server: str | None = None
+    is_timeout: bool | None = None
+    regulation_periods: int | None = None
+    period_length_seconds: int | None = None
+    fouls_home: int | None = None
+    fouls_away: int | None = None
+    # Soccer.
+    corners_home: int | None = None
+    corners_away: int | None = None
+    yellow_cards_home: int | None = None
+    yellow_cards_away: int | None = None
+    red_cards_home: int | None = None
+    red_cards_away: int | None = None
+    cards_home: int | None = None
+    cards_away: int | None = None
+    # Hockey: "home" or "away".
+    power_play: str | None = None
+    # Tennis and other sports played in sets.
+    sets_home: int | None = None
+    sets_away: int | None = None
+    best_of_sets: int | None = None
+    # Points in the current tennis game: {"home": "40", "away": "AD"}.
+    game_score: dict[str, Any] | None = None
+    win_prob_home: float | None = None
+    win_prob_away: float | None = None
+    win_prob_book: str | None = None
+    win_prob_at: str | None = None
+    momentum: float | None = None
+    momentum_window_s: int | None = None
+    prematch_winprob_home: float | None = None
+    prematch_winprob_away: float | None = None
+    winprob_dip: float | None = None
+    # Baseball.
+    hits_home: int | None = None
+    hits_away: int | None = None
+    errors_home: int | None = None
+    errors_away: int | None = None
+    home_pitcher: str | None = None
+    away_pitcher: str | None = None
+    in_play: dict[str, Any] | None = None
+    # Cricket.
+    wickets_home: int | None = None
+    wickets_away: int | None = None
+    overs: float | None = None
+    batting_team: str | None = None
+    # "final" or "unconfirmed"; None on a live game.
+    status: str | None = None
+    completed_at: str | None = None
+    last_seen_at: str | None = None
+    # Where the result is: "points" (``home_score`` / ``away_score``) or "sets"
+    # (``sets_home`` / ``sets_away``).
+    score_type: str | None = None
+    # "home", "away" or "draw".
+    winner: str | None = None
     stale: bool = False
     aggregator_stale: bool = False
 
@@ -277,25 +349,50 @@ class GameState(BaseModel):
 
 
 class OddsLine(BaseModel):
-    """A single odds line from a sportsbook."""
+    """A single odds line from a sportsbook.
+
+    A field the API adds later is kept, and read like any other
+    (``line.new_field``), before this model names it.
+    """
+
+    # An added field must never be the reason a page stops parsing or a value
+    # gets lost, so undeclared keys are kept instead of dropped.
+    model_config = {"extra": "allow"}
 
     id: str
     sportsbook: str
     sportsbook_name: str | None = None
     event_id: str
+    # The event's stable UUID, the same on every endpoint.
+    event_uuid: str | None = None
+    # The sportsbook's own event ID.
+    external_event_id: str | None = None
     sport: str
     league: str
     home_team: str
     away_team: str
     market_type: str
+    # The market's display name. Sent on ``odds.batch()`` rows only.
+    market_label: str | None = None
+    # The sportsbook's own description of the market. Only on the catch-all
+    # market types ("game_prop", "binary", "player_prop").
+    market_name: str | None = None
+    # The sportsbook's own market and selection IDs.
+    market_id: str | None = None
+    selection_id: str | None = None
+    # A market ID that is the same in every US state. FanDuel rows only.
+    external_market_id: str | None = None
     selection: str
     selection_type: str | None = None
     # Structured side/segment axes. team_side is the raw
     # "home"|"away"|"draw" decomposed out of the compound selection_type vocab;
     # market_segment is the contest slice ("full_game", "1st_half", ...). Both
-    # optional + additive — absent on rows the adapter didn't stamp.
+    # optional + additive — absent on rows that do not have one.
     team_side: str | None = None
     market_segment: str | None = None
+    # The team this price is on, e.g. "philadelphia_76ers". Only on rows on a
+    # single team (moneyline, spread, team total) whose team is known.
+    team_id: str | None = None
     odds_american: int | float
     odds_decimal: float
     # The wire names this third sibling ``odds_probability`` — the ``odds_``
@@ -305,6 +402,38 @@ class OddsLine(BaseModel):
         validation_alias=AliasChoices("odds_probability", "probability")
     )
     line: float | None = None
+    # Whether ``line`` is this sportsbook's own main line, or differs from it.
+    # Both are False while the main line is not known yet.
+    is_main_line: bool | None = None
+    is_alternate_line: bool | None = None
+    # Shared by the rows that are the sides of one price, within one event,
+    # sportsbook, market_type and market_segment.
+    grouping_key: str | None = None
+    is_player_prop: bool | None = None
+    # True when a pre-game price was not updated in time before the start.
+    is_stale_pregame_price: bool | None = None
+    # The largest bet the row takes: at a sportsbook its maximum bet in USD, on
+    # an exchange the money waiting at the best price, in ``size_currency``.
+    # None means that no size is published, not zero.
+    max_bet: float | None = None
+    # Currency of ``max_bet``, ``best_bid_liquidity`` and ``total_liquidity`` on
+    # an exchange (ISO 4217).
+    size_currency: str | None = None
+    # Exchanges only: money waiting at the published price, and in the whole
+    # order book for this selection.
+    best_bid_liquidity: float | None = None
+    total_liquidity: float | None = None
+    # Exchanges only: matched volume, in total and in the last 24 hours, and
+    # open interest.
+    volume: float | None = None
+    volume_24h: float | None = None
+    open_interest: float | None = None
+    # The exchange's own token ID, and, on a book that shows another venue's
+    # markets, the exchange the contract is on.
+    exchange_token_id: str | None = None
+    exchange: str | None = None
+    # Polymarket only, once the market has ended.
+    polymarket_resolution: str | None = None
     # Exchange last trade print: the price this selection last traded at on
     # the exchange, in the row's three price formats, and when (ISO 8601 UTC).
     # The API sends all four or none; None means no known trade. Exchanges
@@ -314,6 +443,8 @@ class OddsLine(BaseModel):
     last_trade_decimal: float | None = None
     last_trade_probability: float | None = None
     last_trade_at: str | None = None
+    # Deprecated: the API stops sending it on January 20, 2027. Read
+    # ``Event.start_time`` instead.
     event_start_time: str | None = None
     # ISO 8601 — when SharpAPI last refreshed this odd through its pipeline
     # (advances every ingest cycle). A feed-freshness / delivery signal,
@@ -325,7 +456,9 @@ class OddsLine(BaseModel):
     # one. None when the API sends no change time.
     price_updated_at: str | None = None
     is_live: bool = False
-    season_type: SeasonType | None = None
+    # "Preseason" or "Regular Season" today. Typed to accept a later value too,
+    # so that a new one does not stop the page from parsing.
+    season_type: SeasonType | str | None = None
     # True (default) = market open and bettable; False = market suspended/closed
     # with the price frozen. Absent on the wire
     # is treated as True.
@@ -333,6 +466,9 @@ class OddsLine(BaseModel):
     deep_link: str | None = None
     player_name: str | None = None
     stat_category: str | None = None
+    # MLB only, when the book publishes them.
+    home_pitcher: str | None = None
+    away_pitcher: str | None = None
     # Optional structured refs (additive, non-breaking).
     home: TeamRef | None = None
     away: TeamRef | None = None
@@ -340,6 +476,11 @@ class OddsLine(BaseModel):
     league_ref: EntityRef | None = None
     market_ref: EntityRef | None = None
     sportsbook_ref: EntityRef | None = None
+
+    @property
+    def odds_probability(self) -> float:
+        """The API's own name for ``probability``."""
+        return self.probability
 
 
 class EventOdds(BaseModel):
@@ -431,7 +572,12 @@ class BestOddsQuote(BaseModel):
 
     american: int | float | None = None
     decimal: float | None = None
+    # Not sent on the quotes in ``BestOddsSelection.all_books``.
     probability: float | None = Field(
+        None, validation_alias=AliasChoices("probability", "odds_probability")
+    )
+    # The same value under the API's other name for it.
+    odds_probability: float | None = Field(
         None, validation_alias=AliasChoices("odds_probability", "probability")
     )
 
@@ -457,7 +603,13 @@ class BestOddsSelection(BaseModel):
     sport: str | None = None
     league: str | None = None
     market_type: str | None = None
+    # Contest slice, such as "full_game" or "1st_half". None when the row has none.
+    market_segment: str | None = None
     selection: str | None = None
+    selection_type: str | None = None
+    # Player prop markets only.
+    player_name: str | None = None
+    stat_category: str | None = None
     line: float | None = None
     is_main_line: bool | None = None
     best_odds: BestOddsQuote | None = None
@@ -766,19 +918,31 @@ class LowHoldOpportunity(BaseModel):
 # =============================================================================
 
 
+class SportMainMarket(BaseModel):
+    """One of a sport's main markets, in ``Sport.main_markets``."""
+
+    id: str
+    name: str | None = None
+    numerical_id: int | None = None
+
+    model_config = {"extra": "allow"}
+
+
 class Sport(BaseModel):
     id: str
     name: str
-    # ``slug`` and ``active`` have never appeared on /sports. They were
-    # declared required and made every ``sports.list()`` call raise
-    # ValidationError. Optional, so existing readers still
-    # type-check — they now read ``None`` instead of crashing.
+    # Never sent by /sports. It was declared required and made every
+    # ``sports.list()`` call raise ValidationError. Optional, so existing
+    # readers still type-check — they read ``None`` instead of crashing.
     slug: str | None = None
+    # Whether the sport has games with odds right now.
     active: bool | None = None
     event_count: int | None = None
     live_count: int | None = None
     # League ids belonging to this sport — the wire sends bare id strings.
     leagues: list[str] | None = None
+    # One to three, moneyline first.
+    main_markets: list[SportMainMarket] | None = None
     # Optional integer numerical ID, additive.
     numerical_id: int | None = None
 
@@ -792,17 +956,30 @@ class League(BaseModel):
     name: str = Field(validation_alias=AliasChoices("display_name", "name"))
     # Never sent by /leagues — see the note on ``Sport``.
     slug: str | None = None
+    # Whether the league has games with odds right now.
     active: bool | None = None
     # The wire sends the sport as ``sport``; ``sport_id`` is the legacy name.
     sport: str | None = None
     sport_id: str | None = None
     country: str | None = None
+    # "men", "women" or "mixed", and the region with its short code. None when
+    # not known.
+    gender: str | None = None
+    region: str | None = None
+    region_code: str | None = None
+    # True for a simulated league (esoccer, ebasketball and similar).
+    is_virtual: bool | None = None
     event_count: int | None = None
     live_count: int | None = None
     # Optional integer numerical ID, additive.
     numerical_id: int | None = None
 
     model_config = {"populate_by_name": True, "extra": "allow"}
+
+    @property
+    def display_name(self) -> str:
+        """The API's own name for ``name``."""
+        return self.name
 
 
 class SportsbookOutage(BaseModel):
@@ -883,6 +1060,11 @@ class Sportsbook(BaseModel):
 
     model_config = {"populate_by_name": True, "extra": "allow"}
 
+    @property
+    def display_name(self) -> str:
+        """The API's own name for ``name``."""
+        return self.name
+
     @model_validator(mode="before")
     @classmethod
     def _derive_active_from_status(cls, data: Any) -> Any:
@@ -916,15 +1098,76 @@ class Team(BaseModel):
 
 
 class Event(BaseModel):
+    """One event, as listed by ``events.list()``.
+
+    A field the API adds later is kept, and read like any other
+    (``event.new_field``), before this model names it.
+    """
+
+    # See ``OddsLine``: an added field is kept, never dropped.
+    model_config = {"extra": "allow"}
+
     id: str
+    # The event's stable UUID, the same on every endpoint.
+    uuid: str | None = None
+    # Earlier IDs of this event, for example from before its start time changed.
+    previous_ids: list[str] | None = None
+    # The sportsbooks' own event IDs, keyed by sportsbook.
+    external_ids: dict[str, str] | None = None
     sport: str
     league: str
     home_team: str
     away_team: str
+    # The sides in the same form as on odds rows. A team that is not known has
+    # only a ``name``.
+    home_competitors: list[TeamRef] | None = None
+    away_competitors: list[TeamRef] | None = None
+    # None when it is not known, as on most finished events.
     start_time: str | None = None
+    # When the end of the game was seen. Finished events only.
+    completed_at: str | None = None
+    # When the start time, status, teams or league last changed.
+    updated_at: str | None = None
     is_live: bool = False
-    season_type: SeasonType | None = None
+    # "Preseason" or "Regular Season" today. Typed to accept a later value too,
+    # so that a new one does not stop the page from parsing.
+    season_type: SeasonType | str | None = None
+    # "upcoming", "live", "postponed" or "final"; from ``events.get()`` also
+    # "unconfirmed": the game left the live feed before its end was seen.
     status: str | None = None
+    # Number of sportsbooks with odds on this event, and with a live price.
+    book_count: int | None = None
+    live_book_count: int | None = None
+    market_count: int | None = None
+    # Ids of the sportsbooks, and market types, with odds on this event.
+    books: list[str] | None = None
+    markets: list[str] | None = None
+    game_state: GameState | None = None
+    # Each of the following is None when it is not known.
+    season_year: str | None = None
+    season_week: str | None = None
+    venue_name: str | None = None
+    venue_location: str | None = None
+    venue_neutral: bool | None = None
+    home_record: str | None = None
+    away_record: str | None = None
+    home_seed: int | None = None
+    away_seed: int | None = None
+    home_rotation_number: int | None = None
+    away_rotation_number: int | None = None
+    broadcast: str | None = None
+    weather: str | None = None
+    weather_temp: float | None = None
+    # The event this one was moved from, and to.
+    rescheduled_from: str | None = None
+    rescheduled_to: str | None = None
+    # MLB, on an Enterprise key: the probable starting pitchers, and the changes
+    # seen so far, oldest first.
+    home_starter: str | None = None
+    home_starter_id: str | None = None
+    away_starter: str | None = None
+    away_starter_id: str | None = None
+    starter_changes: list[dict[str, Any]] | None = None
     # Optional structured refs (additive, non-breaking).
     home: TeamRef | None = None
     away: TeamRef | None = None
@@ -932,8 +1175,91 @@ class Event(BaseModel):
     league_ref: EntityRef | None = None
 
 
+class EventDetailBook(BaseModel):
+    """One sportsbook with odds on the event, in ``EventDetail.books``."""
+
+    id: str
+    name: str | None = None
+    market_count: int | None = None
+    last_update: str | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class EventDetailMarket(BaseModel):
+    """One market of the event, in ``EventDetail.markets``."""
+
+    type: str
+    selection_count: int | None = None
+    book_count: int | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class EventResult(BaseModel):
+    """Final result of an event, in ``EventDetail.result``."""
+
+    event_id: str | None = None
+    sport: str | None = None
+    league: str | None = None
+    home_team: str | None = None
+    away_team: str | None = None
+    final_home_score: int | None = None
+    final_away_score: int | None = None
+    # "home", "away" or "draw".
+    winner: str | None = None
+    # What the scores count: "points" or "sets".
+    score_type: str | None = None
+    # Score per period, keyed by period: {"home": 24, "away": 21}.
+    period_scores: dict[str, Any] | None = None
+    event_completed_at: str | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class EventLastSeen(BaseModel):
+    """The last score seen of an ``unconfirmed`` event. It is not a final score."""
+
+    home_score: int | None = None
+    away_score: int | None = None
+    score_type: str | None = None
+    game_period: str | None = None
+    game_clock: str | None = None
+    seen_at: str | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class EventDetail(Event):
+    """One event, as returned by ``events.get()``.
+
+    It has everything ``Event`` has, except that ``books`` and ``markets`` hold
+    objects with counts here, where the list has plain ids.
+    """
+
+    books: list[EventDetailBook] | None = None  # type: ignore[assignment]
+    markets: list[EventDetailMarket] | None = None  # type: ignore[assignment]
+    # The card or tournament the event belongs to, as text and in URL form.
+    event_group: str | None = None
+    event_group_slug: str | None = None
+    # "fixture", "outright" or "unknown".
+    event_type: str | None = None
+    # Finished events, on a key with the Game State add-on or the Enterprise
+    # plan. ``result_access`` says whether your key gets the score: "granted" or
+    # "requires_game_state_addon".
+    result: EventResult | None = None
+    result_access: str | None = None
+    # "confirmed" when the result was confirmed after the game had left the live
+    # feed.
+    source: str | None = None
+    # Sent when ``status`` is "unconfirmed", with the same access as ``result``.
+    last_seen: EventLastSeen | None = None
+
+
 class Market(BaseModel):
     """A market available on an event."""
+
+    model_config = {"extra": "allow"}
 
     market_type: str
     market_label: str | None = None
@@ -952,8 +1278,15 @@ class Market(BaseModel):
 class ClosingOddsLine(BaseModel):
     """A single closing-line odds entry within a closing snapshot."""
 
+    model_config = {"extra": "allow"}
+
     sportsbook: str
     market_type: str
+    # The sportsbook's own market and selection IDs.
+    market_id: str | None = None
+    selection_id: str | None = None
+    # Joins the same selection across sportsbooks.
+    canonical_key: str | None = None
     selection: str
     selection_type: str | None = None
     # Structured side/segment axes, additive + optional.
@@ -962,6 +1295,16 @@ class ClosingOddsLine(BaseModel):
     odds_american: int | float
     odds_decimal: float
     line: float | None = None
+    # Implied probability with the vig, and without it. No-vig values are None
+    # when the other side has no price.
+    implied_probability: float | None = None
+    no_vig_probability: float | None = None
+    # No-vig decimal price at the close.
+    fair_close_decimal: float | None = None
+    # Fair probability at the close, for closing-line value.
+    closing_probability: float | None = None
+    # When the captured price was last updated.
+    source_updated_at: str | None = None
     player_name: str | None = None
     stat_category: str | None = None
     # Optional structured refs (additive, non-breaking).
@@ -1006,6 +1349,8 @@ class ClosingSnapshot(BaseModel):
     ``books`` is empty when no closing line has been captured. The prices of one
     sportsbook are in ``snapshot.books["pinnacle"].odds``.
     """
+
+    model_config = {"extra": "allow"}
 
     event_id: str
     sport: str | None = None
@@ -1083,9 +1428,11 @@ class AccountInfo(BaseModel):
     key: dict[str, Any] | None = None
     key_id: str | None = None
     tier: str | None = None
-    limits: AccountLimits | None = None
-    # The wire calls the same block ``rate_limit``.
     rate_limit: AccountLimits | None = None
+    # The same block under this SDK's older name for it.
+    limits: AccountLimits | None = Field(
+        None, validation_alias=AliasChoices("limits", "rate_limit")
+    )
     # The wire sends a flat list of enabled feature names, e.g.
     # ``["odds", "ev", "arbitrage"]``. It was declared as an object of
     # booleans, which made every ``account.me()`` call raise.

@@ -1,0 +1,10 @@
+{
+ "data":{
+  "key_id":"key_abc123def456",
+  "tier":"pro",
+  "rate_limit":{"requests_per_minute":300,"max_books":15},
+  "features":["odds","schedule","ev","arbitrage","middles","low_hold","closing_line","splits","prediction_markets"],
+  "streaming":{"enabled":true,"max_connections":1}
+ },
+ "updated_at":"2026-12-23T15:11:00Z"
+}

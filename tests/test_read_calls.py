@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from conftest import EVENT_ID, recorded
+from conftest import EVENT_ID, FINAL_ID, recorded
 from typing_extensions import assert_type
 
 import sharpapi
@@ -142,6 +142,12 @@ def test_closing_has_the_prices_and_the_capture_of_each_book(call):
     assert snapshot.continuity is None
 
 
+def test_closing_prices_carry_the_close_probability(call):
+    snapshot = call("odds.closing", recorded("odds_closing")["data"]["event_id"])
+    (price,) = snapshot.books["pinnacle"].odds
+    assert price.closing_probability == pytest.approx(0.5134463797663212)
+
+
 def test_closing_follows_a_rescheduled_tennis_match(call, api):
     # No recorded answer has a continuity block: this is the documented form of one.
     own = {**recorded("odds_closing")["data"], "event_id": "old_id"}
@@ -188,3 +194,52 @@ def test_a_suspended_row_does_not_break_the_page(call, api):
 def test_arbitrage_has_no_csv_call(client):
     # The API has no CSV answer: get().to_dataframe().to_csv() writes one.
     assert not hasattr(client.arbitrage, "csv")
+
+
+# --------------------------------------------------------------------------- #
+# Events and account
+# --------------------------------------------------------------------------- #
+
+
+def test_event_detail_counts_its_books_and_markets(call):
+    event = call("events.get", EVENT_ID)
+    # Still an Event for code that checks the type.
+    assert sharpapi.Event in type(event).__mro__
+    book = event.books[0]
+    assert (book.id, book.name, book.market_count) == ("draftkings", "DraftKings", 128)
+    assert (event.markets[0].type, event.markets[0].selection_count) == ("correct_score", 300)
+    assert event.venue_name == "FedExForum"
+    assert event.result is None
+
+
+def test_a_finished_event_has_its_result(call):
+    event = call("events.get", FINAL_ID)
+    assert (event.status, event.result_access) == ("final", "granted")
+    assert (event.result.final_home_score, event.result.final_away_score) == (54, 56)
+    assert event.result.winner == "away"
+
+
+def test_an_unconfirmed_event_has_the_last_score_seen(call, api):
+    # The documented form; no recorded event is unconfirmed.
+    event = {**recorded("event_final")["data"], "status": "unconfirmed", "result_access": "granted"}
+    del event["result"], event["completed_at"]
+    event["last_seen"] = {
+        "home_score": 97, "away_score": 81, "score_type": "points",
+        "game_period": "Q4", "game_clock": "4:59", "seen_at": "2026-12-23T03:10:00Z",
+    }
+    api.answers["event_final"] = {"data": event}
+    seen = call("events.get", FINAL_ID)
+    assert (seen.status, seen.result, seen.completed_at) == ("unconfirmed", None, None)
+    assert (seen.last_seen.home_score, seen.last_seen.game_clock) == (97, "4:59")
+
+
+def test_an_event_can_be_postponed(call, api):
+    answer = recorded("events")
+    api.answers["events"] = {**answer, "data": [{**answer["data"][0], "status": "postponed"}]}
+    assert call("events.list").data[0].status == "postponed"
+
+
+def test_account_limits_are_filled(call):
+    account = call("account.me")
+    assert account.rate_limit.requests_per_minute == 300
+    assert account.limits == account.rate_limit
