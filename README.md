@@ -51,14 +51,14 @@ for line in odds.data:
     print(f"{line.event_name}: {line.selection} {line.best_odds.american} @ {line.best_book}")
 ```
 
-## Paging
+## Pagination
 
 `odds.get()`, `events.list()` and the opportunity calls return 50 rows by default and at most 200. `pagination` says how to read the next ones:
 
 ```python
 cursor = None
 while True:
-    page = client.odds.get(league="nba", limit=200, cursor=cursor)
+    page = client.odds.get(league="nba", market="moneyline", limit=200, cursor=cursor)
     for line in page.data:
         print(line.sportsbook, line.selection, line.odds_american)
     cursor = page.pagination.next_cursor
