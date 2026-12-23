@@ -9,6 +9,14 @@ Official Python client for the [SharpAPI](https://sharpapi.io) real-time sports 
 
 Get pre-computed +EV opportunities, arbitrage detection, middles, and live odds from the major US sportsbooks, plus sharp books, exchanges and prediction markets, with Pinnacle as the sharp reference.
 
+## Try in Browser (Google Colab)
+
+Want to see live odds without installing Python locally? Open the interactive starter notebook in Google Colab, paste a free API key, and compare DraftKings and FanDuel prices side by side:
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Sharp-API/SharpAPI-Python/blob/main/examples/best_price.ipynb)
+
+Source: [`examples/best_price.ipynb`](examples/best_price.ipynb).
+
 ## Install
 
 ```bash
