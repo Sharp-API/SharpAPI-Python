@@ -635,24 +635,38 @@ class EVOpportunity(BaseModel):
     """A positive expected value (+EV) opportunity."""
 
     id: str
-    event_id: str | None = Field(None, alias="game_id")
+    event_id: str | None = Field(
+        None, validation_alias=AliasChoices("event_id", "game_id")
+    )
+    # The API's older name for ``event_id``: always the same value.
+    game_id: str | None = None
     event_name: str | None = Field(None, alias="game")
     sport: str
     league: str
     market_type: str | None = Field(None, alias="market")
     selection: str
+    # ``selection`` with its line, e.g. "Over 27.5".
+    display_selection: str | None = None
     sportsbook: str
+    # Every sportsbook that offers this +EV selection.
+    sportsbooks: list[str] | None = None
     odds_american: int | float
     odds_decimal: float
+    # Implied probability of ``odds_american``, vig included.
+    odds_probability: float | None = None
     no_vig_odds: float | None = None
     fair_probability: float | None = Field(
         None, validation_alias=AliasChoices("fair_probability", "true_probability")
     )
+    # Fair probability of the other side, from the same calculation. None on
+    # markets with more than two sides.
+    partner_fair_probability: float | None = None
     # Expected value in percent: 4.2 means 4.2% EV. None on a suspended row
     # (``is_suspended``), where the edge is not known.
     ev_percentage: float | None = Field(
         None, validation_alias=AliasChoices("ev_percentage", "ev_percent")
     )
+    # Full-Kelly bet size as a percentage of bankroll: 2.1 means 2.1%.
     kelly_percent: float | None = Field(
         None, validation_alias=AliasChoices("kelly_percent", "kelly_fraction")
     )
@@ -669,9 +683,17 @@ class EVOpportunity(BaseModel):
     sharp_book: str | None = Field(
         None, validation_alias=AliasChoices("sharp_book", "devig_book")
     )
+    # Number of sharp reference books that priced this market, and how far their
+    # fair probabilities are apart, in percentage points.
+    cross_ref_count: int | None = None
+    cross_ref_dispersion: float | None = None
+    # True when only one sharp book priced the line and the market is a part of
+    # the game (a half, a quarter, an inning, a set).
+    single_sharp_period: bool | None = None
     sharp_odds_american: int | float | None = None
     sharp_odds_decimal: float | None = None
     line: float | None = None
+    is_alternate_line: bool | None = None
     home_team: str | None = None
     away_team: str | None = None
     start_time: str | None = None
@@ -680,20 +702,38 @@ class EVOpportunity(BaseModel):
     arb_profit: float | None = None
     is_player_prop: bool = False
     player_name: str | None = None
+    # The player's ID, the same at every sportsbook. None when not known.
+    player_id: str | None = None
     stat_category: str | None = None
+    # Whether the sportsbook has not changed this price for more than 60 minutes
+    # (30 seconds when live).
+    line_unchanged: bool | None = None
+    # Deprecated: read ``line_unchanged``.
     possibly_stale: bool = False
     oldest_odds_age_seconds: float | None = None
+    # Estimated seconds until this sportsbook follows the sharp price. None when
+    # there is no estimate.
+    est_correction_s: float | None = None
     warnings: list[str] = Field(default_factory=list)
+    # When this row was last updated, and when the bet was first seen as +EV.
     detected_at: str | None = None
+    first_seen_at: str | None = None
+    # The sportsbook's own event and selection IDs.
     external_event_id: str | None = None
     selection_id: str | None = None
+    # Joins the selections of the same market.
+    market_id: str | None = None
+    # A market ID that is the same in every US state. FanDuel rows only.
+    external_market_id: str | None = None
+    # Link to the bet at the sportsbook. None when it gives no link.
+    deep_link: str | None = None
     # Structured side/segment axes, additive + optional.
     team_side: str | None = None
     market_segment: str | None = None
-    # Suspended-state (gated by a server-side flag), additive + optional. While the sharp
-    # reference is momentarily suspended the opp stays visible with is_suspended=True and the
-    # edge hidden (ev_percentage is 0 / unknown — never a stale edge); suspended_since is the
-    # unix-seconds timestamp the suspension began. Absent unless the server flag is enabled.
+    # While the sharp reference is suspended during a live game, the row stays with
+    # is_suspended=True and without an edge: ev_percentage, fair_probability,
+    # no_vig_odds, kelly_percent and market_width are None, never a stale value.
+    # suspended_since is the Unix time in seconds at which the suspension began.
     is_suspended: bool = False
     suspended_since: float | None = None
     # Optional structured refs (additive, non-breaking).
@@ -704,7 +744,12 @@ class EVOpportunity(BaseModel):
     market_ref: EntityRef | None = None
     sportsbook_ref: EntityRef | None = None
 
-    model_config = {"populate_by_name": True}
+    model_config = {"populate_by_name": True, "extra": "allow"}
+
+    @property
+    def confidence(self) -> float | None:
+        """The API's own name for ``confidence_score`` (0 to 100)."""
+        return self.confidence_score
 
 
 # =============================================================================
@@ -715,18 +760,34 @@ class EVOpportunity(BaseModel):
 class ArbitrageLeg(BaseModel):
     """One leg of an arbitrage opportunity."""
 
+    model_config = {"extra": "allow"}
+
     sportsbook: str
     selection: str
+    line: float | None = None
     odds_american: int | float
     odds_decimal: float
-    implied_probability: float | None = None
+    # Implied probability of ``odds_american``, vig included.
+    odds_probability: float | None = None
+    # The same value under this SDK's older name for it.
+    implied_probability: float | None = Field(
+        None, validation_alias=AliasChoices("implied_probability", "odds_probability")
+    )
     stake_percent: float
     # ISO 8601 last-refreshed (feed-freshness) timestamp for this leg's odd —
     # see OddsLine.timestamp.
     timestamp: str | None = None
+    # ``OddsLine.id`` of this leg's price.
+    odds_id: str | None = None
+    # Link to the bet at the sportsbook. None when it gives no link.
+    deep_link: str | None = None
+    # The sportsbook's own IDs.
     external_event_id: str | None = None
     selection_id: str | None = None
     market_id: str | None = None
+    # A market ID that is the same in every US state. FanDuel legs only: an
+    # empty string on every other sportsbook.
+    external_market_id: str | None = None
     # Optional structured book ref on each leg.
     sportsbook_ref: EntityRef | None = None
 
@@ -734,12 +795,17 @@ class ArbitrageLeg(BaseModel):
 class ArbitrageOpportunity(BaseModel):
     """A guaranteed-profit arbitrage opportunity."""
 
+    model_config = {"extra": "allow"}
+
     id: str
     event_id: str | None = None
     event_name: str
     sport: str
     league: str | None = None
+    # Display names of the league and the market.
+    league_label: str | None = None
     market_type: str
+    market_label: str | None = None
     line: float | None = None
     profit_percent: float
     implied_total: float | None = None
@@ -747,6 +813,9 @@ class ArbitrageOpportunity(BaseModel):
     start_time: str | None = None
     is_live: bool = False
     is_alternate_line: bool = False
+    # Whether a leg's price has not changed for more than 30 seconds (live only).
+    line_unchanged: bool | None = None
+    # Deprecated: read ``line_unchanged``.
     possibly_stale: bool = False
     oldest_odds_age_seconds: float | None = None
     warnings: list[str] = Field(default_factory=list)
@@ -780,8 +849,13 @@ class MiddleSide(BaseModel):
     ``ValidationError`` on any response carrying a side (#18).
     """
 
+    model_config = {"extra": "allow"}
+
     book: str
     selection: str
+    # "over" or "under" on an over/under middle. None on a spread middle, where
+    # ``selection`` names the team.
+    selection_type: str | None = None
     line: float
     odds_american: int | float
     odds_decimal: float
@@ -795,6 +869,20 @@ class MiddleSide(BaseModel):
     deep_link: str | None = None
 
 
+class MiddleAlternate(BaseModel):
+    """Another sportsbook with the same line, in ``MiddleOpportunity.alt_side1`` / ``alt_side2``."""
+
+    book: str | None = None
+    # American odds.
+    odds: int | float | None = None
+    # The sportsbook's own IDs.
+    selection_id: str | None = None
+    market_id: str | None = None
+    external_event_id: str | None = None
+
+    model_config = {"extra": "allow"}
+
+
 class MiddleOpportunity(BaseModel):
     """A middle opportunity where both sides can win."""
 
@@ -803,17 +891,26 @@ class MiddleOpportunity(BaseModel):
     event_name: str
     sport: str
     league: str | None = None
+    # Display names of the league and the market.
+    league_label: str | None = None
     market_type: str
+    market_label: str | None = None
     home_team: str | None = None
     away_team: str | None = None
     start_time: str | None = None
     side1: MiddleSide | None = None
     side2: MiddleSide | None = None
+    # Other sportsbooks with the same line on each side, best price first.
+    alt_side1: list[MiddleAlternate] | None = None
+    alt_side2: list[MiddleAlternate] | None = None
     middle_size: float | None = None
     middle_numbers: list[int] | None = None
     middle_probability: float | None = None
     expected_value: float | None = None
     roi_percentage: float | None = None
+    # Profit or loss per $100 staked when the middle misses. ``worst_case_loss``
+    # is the same value, but never above 0.
+    worst_case_pnl: float | None = None
     worst_case_loss: float | None = None
     best_case_profit: float | None = None
     break_even_percent: float | None = None
@@ -827,6 +924,9 @@ class MiddleOpportunity(BaseModel):
     is_player_prop: bool = False
     player_name: str | None = None
     stat_category: str | None = None
+    # Team totals: ``team_name`` is None on every other row.
+    is_team_total: bool | None = None
+    team_name: str | None = None
     odds_age_seconds: float | None = None
     warnings: list[str] = Field(default_factory=list)
     detected_at: str | None = None
@@ -841,7 +941,7 @@ class MiddleOpportunity(BaseModel):
     league_ref: EntityRef | None = None
     market_ref: EntityRef | None = None
 
-    model_config = {"populate_by_name": True}
+    model_config = {"populate_by_name": True, "extra": "allow"}
 
 
 # =============================================================================
@@ -852,6 +952,8 @@ class MiddleOpportunity(BaseModel):
 class LowHoldSide(BaseModel):
     """One side of a low-hold opportunity."""
 
+    model_config = {"extra": "allow"}
+
     selection: str
     books: list[str] | None = None
     line: float | None = None
@@ -860,24 +962,32 @@ class LowHoldSide(BaseModel):
     odds_decimal: float | None = None
     odds_probability: float | None = None
     fair_probability: float | None = None
+    # Link to the bet at the first sportsbook in ``books``. None when it gives
+    # no link.
     deep_link: str | None = None
+    # The same link for each sportsbook in ``books`` that gives one.
+    deep_links: dict[str, str] | None = None
     external_event_id: str | None = None
     market_id: str | None = None
     selection_id: str | None = None
-    # Deprecated: the API does not send these; kept for one release.
+    # Deprecated: the API does not send it. Read ``odds_american``.
     odds: OddsValue | None = None
-    deep_links: dict[str, str] | None = None
 
 
 class LowHoldOpportunity(BaseModel):
     """A low-hold (low vig) market."""
+
+    model_config = {"extra": "allow"}
 
     id: str
     event_id: str | None = None
     event_name: str
     sport: str
     league: str | None = None
+    # Display names of the league and the market.
+    league_label: str | None = None
     market_type: str
+    market_label: str | None = None
     line: float | None = None
     home_team: str | None = None
     away_team: str | None = None
