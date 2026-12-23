@@ -135,6 +135,11 @@ class EventStream:
         disconnected, or, when it cannot (the id is too old, or the filters
         changed), says so in the ``connected`` event (``resumed: false`` and a
         ``fallback_reason``) and sends a full snapshot instead.
+
+        When a newer connection on the same API key takes the stream, the server
+        sends ``displaced`` with ``reconnect: false``. Your ``displaced`` handler is
+        called, and ``connect()`` returns: reconnecting would take the stream back
+        from the newer connection.
         """
         self._running = True
         reconnect_attempts = 0
@@ -201,6 +206,12 @@ class EventStream:
                         continue
                     self._track_event_id(event_id)
                     self._emit(event_type, data)
+                    if _must_not_reconnect(event_type, data):
+                        logger.warning(
+                            "Stream ended: a newer connection on the same API key took it"
+                        )
+                        self._running = False
+                        break
 
     def disconnect(self) -> None:
         """Stop the stream."""
@@ -208,6 +219,9 @@ class EventStream:
 
     def iter_events(self) -> Iterator[tuple[str, Any]]:
         """Iterate over events as (event_type, data) tuples.
+
+        Ends when the server closes the connection, or when a newer connection on
+        the same API key takes the stream (the last event is then ``displaced``).
 
         Example::
 
@@ -226,14 +240,27 @@ class EventStream:
                 for event_type, data, event_id in _parse_sse(response.iter_lines()):
                     if not self._running:
                         break
+                    if event_type == "__retry__":
+                        # As in _stream_loop: a delay to remember, not an event.
+                        self._retry_ms = data
+                        continue
                     self._track_event_id(event_id)
                     yield event_type, data
+                    if _must_not_reconnect(event_type, data):
+                        break
 
     def _track_event_id(self, event_id: str | None) -> None:
         # None: no id: field on this connection yet, so keep the token carried
         # over from the previous connection. "": the server reset the id.
         if event_id is not None:
             self._last_event_id = event_id or None
+
+
+def _must_not_reconnect(event_type: str, data: Any) -> bool:
+    """Whether this event says that another connection now holds the stream."""
+    return (
+        event_type == "displaced" and isinstance(data, dict) and data.get("reconnect") is False
+    )
 
 
 def _parse_sse(lines: Iterator[str]) -> Iterator[tuple[str, Any, str | None]]:
