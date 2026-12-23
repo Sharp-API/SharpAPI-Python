@@ -1,0 +1,8 @@
+{
+ "data":[
+  {"market_type":"point_spread","market_label":"Point Spread","selection_count":8,"book_count":49,"books":["ballybet","bet105","bet365"]},
+  {"market_type":"player_points","market_label":"Player Points","selection_count":4,"book_count":41,"books":["ballybet","bet365","betmgm"]},
+  {"market_type":"moneyline","market_label":"Moneyline","selection_count":2,"book_count":51,"books":["ballybet","bet105","bet365"]}
+ ],
+ "updated_at":"2026-12-23T15:11:00Z"
+}

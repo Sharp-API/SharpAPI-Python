@@ -1,0 +1,23 @@
+{
+ "data":{
+  "id":"ebasketball_h2h_gg_league_-_4x5mins_miaheatdefiant_torraptorssaintjr_2026-12-23_b2",
+  "external_ids":{},
+  "sport":"esports",
+  "league":"ebasketball_h2h_gg_league_-_4x5mins",
+  "home_team":"TOR Raptors (SAINT JR)",
+  "away_team":"MIA Heat (DEFIANT)",
+  "status":"final",
+  "event_type":"fixture",
+  "is_live":false,
+  "live_book_count":0,
+  "books":[],
+  "markets":[],
+  "home_competitors":[{"name":"TOR Raptors (SAINT JR)"}],
+  "away_competitors":[{"name":"MIA Heat (DEFIANT)"}],
+  "updated_at":"2026-12-23T13:54:47Z",
+  "completed_at":"2026-12-23T14:21:24Z",
+  "result":{"event_id":"ebasketball_h2h_gg_league_-_4x5mins_miaheatdefiant_torraptorssaintjr_2026-12-23_b2","sport":"esports","league":"ebasketball_h2h_gg_league_-_4x5mins","home_team":"TOR Raptors (SAINT JR)","away_team":"MIA Heat (DEFIANT)","final_home_score":54,"final_away_score":56,"winner":"away","score_type":"points","event_completed_at":"2026-12-23T14:21:24Z"},
+  "result_access":"granted"
+ },
+ "updated_at":"2026-12-23T15:11:00Z"
+}
