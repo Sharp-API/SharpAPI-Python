@@ -1,0 +1,8 @@
+{
+ "data":[
+  {"id":"draftkings","display_name":"DraftKings","short_name":"DraftKings","numerical_id":17,"category":"major_us","is_sharp":false,"has_live_odds":true,"has_player_props":true,"logo":"https://cdn.sharpapi.io/sportsbooks/draftkings.png","pricing_model":"back","is_pickem":false,"has_limits":false,"regions":["US"],"requires_tier":"free","status":"active","event_count":960,"last_update":"2026-12-23T14:29:24.211730351Z","coming_soon":false,"currently_serving":true,"idle_reason":null,"outage":null},
+  {"id":"pinnacle","display_name":"Pinnacle","short_name":"Pinnacle","numerical_id":28,"category":"sharp","is_sharp":true,"has_live_odds":true,"has_player_props":true,"logo":"https://cdn.sharpapi.io/sportsbooks/pinnacle.png","pricing_model":"back","is_pickem":false,"has_limits":true,"regions":["GLOBAL"],"requires_tier":"sharp","status":"active","event_count":951,"last_update":"2026-12-23T14:29:25.794754902Z","coming_soon":false,"currently_serving":true,"idle_reason":null,"outage":null},
+  {"id":"betfair_lay","display_name":"Betfair Exchange (Lay)","short_name":"Betfair Exchange (Lay)","numerical_id":62,"category":"exchange","is_sharp":false,"has_live_odds":true,"has_player_props":true,"logo":"https://cdn.sharpapi.io/sportsbooks/betfair_lay.png","pricing_model":"lay","is_pickem":false,"has_limits":true,"regions":["UK","EU","AU"],"requires_tier":"sharp","status":"active","event_count":269,"last_update":"2026-12-23T14:29:25.441087297Z","coming_soon":false,"currently_serving":true,"idle_reason":null,"outage":null}
+ ],
+ "updated_at":"2026-12-23T15:11:00Z"
+}

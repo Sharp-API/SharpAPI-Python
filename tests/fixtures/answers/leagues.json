@@ -1,0 +1,9 @@
+{
+ "data":[
+  {"id":"nba","display_name":"NBA","numerical_id":364,"sport":"basketball","gender":"men","region":"UNITED_STATES","region_code":"USA","event_count":112,"live_count":0,"active":true},
+  {"id":"nfl","display_name":"NFL","numerical_id":376,"sport":"football","gender":"men","region":"UNITED_STATES","region_code":"USA","event_count":34,"live_count":0,"active":true},
+  {"id":"wnba","display_name":"WNBA","numerical_id":611,"sport":"basketball","gender":"women","region":"UNITED_STATES","region_code":"USA","event_count":0,"live_count":0,"active":false},
+  {"id":"esoccer_-_esportsbattle","display_name":"Esoccer - EsportsBattle","numerical_id":1234,"sport":"esoccer","gender":"men","region":"INTERNATIONAL","region_code":"INT","is_virtual":true,"event_count":122,"live_count":19,"active":true}
+ ],
+ "updated_at":"2026-12-23T15:11:00Z"
+}
