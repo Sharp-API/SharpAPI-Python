@@ -9,6 +9,7 @@ from typing import Any, Literal, Protocol, TypeVar
 import httpx
 from pydantic import BaseModel
 
+from ._version import __version__
 from .exceptions import (
     ERROR_CODE_TO_EXCEPTION,
     NOT_FOUND,
@@ -23,7 +24,7 @@ from .models import APIResponse, EventOdds, OddsLine, Pagination, RateLimitInfo,
 
 DEFAULT_BASE_URL = "https://api.sharpapi.io"
 DEFAULT_TIMEOUT = 30.0
-USER_AGENT = "sharpapi-python/0.2.5"
+USER_AGENT = f"sharpapi-python/{__version__}"
 
 # Supported authentication headers for both REST requests and SSE streams.
 AuthMethod = Literal["x-api-key", "bearer"]

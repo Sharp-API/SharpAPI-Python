@@ -268,7 +268,10 @@ class _AsyncOddsResource:
         limit: int | None = None,
         offset: int | None = None,
     ) -> APIResponse[list[BestOddsSelection]]:
-        """Get best odds per selection across all sportsbooks."""
+        """Get best odds per selection across all sportsbooks.
+
+        At least one of `sport`, `league` or `event` is required.
+        """
         data = await self._client._get("/odds/best", {
             "sport": sport,
             "league": league,

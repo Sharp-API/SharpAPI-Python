@@ -199,6 +199,18 @@ def test_dunder_version_matches_pyproject():
     assert sharpapi.__version__ == declared.group(1)
 
 
+async def test_user_agent_names_the_version():
+    """It was a second literal, and still said 0.2.5 in 0.4.3."""
+    import sharpapi
+
+    expected = f"sharpapi-python/{sharpapi.__version__}"
+    with SharpAPI("sk_test") as client:
+        assert client._http.headers["User-Agent"] == expected
+        assert client.stream.odds()._headers["User-Agent"] == expected
+    async with AsyncSharpAPI("sk_test") as async_client:
+        assert async_client._http.headers["User-Agent"] == expected
+
+
 # --------------------------------------------------------------------------- #
 # Issue #23 — the reference/odds/account drift a customer hit on 0.4.1
 #
