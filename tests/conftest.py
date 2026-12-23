@@ -26,6 +26,7 @@ ADDRESSES = {
     "/odds/batch": "odds_batch",
     "/odds/closing": "odds_closing",
     "/opportunities/ev": "ev",
+    "/events": "events",
     "/sports": "sports",
     "/leagues": "leagues",
     "/sportsbooks": "sportsbooks",
