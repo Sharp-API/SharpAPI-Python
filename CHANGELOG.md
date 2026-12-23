@@ -2,7 +2,7 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
-## Unreleased
+## 0.5.0 — 2026-12-23
 
 ### Fixed
 
