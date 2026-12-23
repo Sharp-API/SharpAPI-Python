@@ -14,7 +14,7 @@ All notable changes to the `sharpapi` Python SDK are documented here.
   - `sports.get(id)`, `leagues.get(id)` and `sportsbooks.get(id)` read the item from the list, because the API has no address for a single one. An unknown id raises `SharpAPIError` with code `not_found` and status 404.
 - `odds.closing()` raised for every event that has a closing line. Each value of `ClosingSnapshot.books` is now a `ClosingBook`: the prices are in `odds`, beside `captured_at`, `seconds_before_kickoff`, `capture_trigger` and `is_final`.
 - `ev.get()` raised when a row on the page was suspended, because the API sends `ev_percentage: null` for it. `EVOpportunity.ev_percentage` is now `float | None`: it is `None` when `is_suspended` is `True`.
-- `AccountInfo.limits` was always `None`. It now has the value that the API sends as `rate_limit`.
+- `ArbitrageLeg.implied_probability` and `AccountInfo.limits` were always `None`. They now have the values that the API sends as `odds_probability` and `rate_limit`.
 - A `season_type` other than `"Preseason"` and `"Regular Season"` no longer stops an odds or events page from parsing.
 - Docstrings: `limit` is 1 to 200, not 500, and `sort` has no effect on `odds.get()`.
 
@@ -24,13 +24,13 @@ All notable changes to the `sharpapi` Python SDK are documented here.
 - `APIResponse.pagination`: `limit`, `offset`, `count`, `total`, `has_more`, `next_offset`, `next_cursor` and `warning`. It was dropped until now, so there was no way to tell that there is another page. `odds.get()`, `events.list()` and `ev.get()` take the cursor back as `cursor=`.
 - `APIResponse.warning`: set when the API ignored part of a request.
 - `odds.batch()` takes `sportsbook`, `market`, `market_segment`, `competition_ids` and `include_futures`.
-- The models have every field that the API documents and sends. All new fields are optional. Among them: `event_uuid`, `is_main_line`, `is_alternate_line`, `grouping_key`, `team_id`, `max_bet`, `size_currency`, `total_liquidity`, `volume`, `open_interest` and `market_name` on `OddsLine`; `uuid`, `external_ids`, `previous_ids`, `book_count`, `books`, `markets`, `home_competitors`, `away_competitors`, venue, broadcast, weather and records on `Event`.
+- The models have every field that the API documents and sends. All new fields are optional. Among them: `event_uuid`, `is_main_line`, `is_alternate_line`, `grouping_key`, `team_id`, `max_bet`, `size_currency`, `total_liquidity`, `volume`, `open_interest` and `market_name` on `OddsLine`; `uuid`, `external_ids`, `previous_ids`, `book_count`, `books`, `markets`, `home_competitors`, `away_competitors`, venue, broadcast, weather and records on `Event`; `deep_link`, `display_selection`, `sportsbooks`, `player_id` and `line_unchanged` on `EVOpportunity`; `odds_id`, `line` and `deep_link` on `ArbitrageLeg`; `alt_side1` and `alt_side2` on `MiddleOpportunity`.
 - `events.get()` returns an `EventDetail`. It is an `Event` whose `books` and `markets` carry counts, with the final score in `result`.
-- Each value can also be read under the API's own name where this SDK has another one: `odds_probability` on `OddsLine` and `BestOddsQuote`, `display_name` on `League` and `Sportsbook`.
+- Each value can also be read under the API's own name where this SDK has another one: `odds_probability` on `OddsLine` and `BestOddsQuote`, `confidence` on `EVOpportunity`, `display_name` on `League` and `Sportsbook`.
 
 ### Changed
 
-- Odds, event, game state and reference-data rows keep the fields that a model does not name, instead of dropping them. A field that the API adds later is readable at once (`line.new_field`). `model_dump()` and `to_dataframe()` therefore have more keys and columns than before, and can get new ones without a new SDK version: select the ones you need by name.
+- Rows keep the fields that a model does not name, instead of dropping them. A field that the API adds later is readable at once (`line.new_field`). `model_dump()` and `to_dataframe()` therefore have more keys and columns than before, and can get new ones without a new SDK version: select the ones you need by name.
 - `Sport.main_markets` is a list of `SportMainMarket` objects. It used to arrive undeclared, as a list of dicts.
 
 ### Removed

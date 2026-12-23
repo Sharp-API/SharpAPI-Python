@@ -25,6 +25,9 @@ def test_pagination_reaches_the_caller(call):
     [
         ("odds.best", "odds_best"),
         ("ev.get", "ev"),
+        ("arbitrage.get", "arbitrage"),
+        ("middles.get", "middles"),
+        ("low_hold.get", "low_hold"),
         ("events.list", "events"),
     ],
 )

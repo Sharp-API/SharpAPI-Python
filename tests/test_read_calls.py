@@ -191,9 +191,23 @@ def test_a_suspended_row_does_not_break_the_page(call, api):
     assert len(others) == 2 and all(row.ev_percentage > 0 for row in others)
 
 
+def test_arbitrage_legs_carry_the_probability_under_both_names(call):
+    for arb, row in zip(call("arbitrage.get").data, recorded("arbitrage")["data"]):
+        for leg, sent in zip(arb.legs, row["legs"]):
+            assert leg.odds_probability == leg.implied_probability == sent["odds_probability"]
+            assert leg.odds_id == sent["odds_id"]
+
+
 def test_arbitrage_has_no_csv_call(client):
     # The API has no CSV answer: get().to_dataframe().to_csv() writes one.
     assert not hasattr(client.arbitrage, "csv")
+
+
+def test_middles_list_the_other_books_of_each_side(call):
+    first, _ = call("middles.get").data
+    assert first.league_label == "NFL"
+    assert (first.alt_side1[0].book, first.alt_side1[0].odds) == ("prophetx", 466)
+    assert (first.side1.selection_type, first.worst_case_pnl) == ("over", 0.27)
 
 
 # --------------------------------------------------------------------------- #
