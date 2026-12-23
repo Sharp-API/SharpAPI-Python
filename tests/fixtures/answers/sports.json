@@ -1,0 +1,8 @@
+{
+ "data":[
+  {"id":"basketball","name":"Basketball","numerical_id":4,"event_count":1699,"live_count":74,"leagues":["1__zls__women","1_liga","aba_-_adriatic_league"],"active":true,"main_markets":[{"id":"moneyline","name":"Moneyline","numerical_id":878},{"id":"point_spread","name":"Point Spread","numerical_id":1117},{"id":"total_points","name":"Total Points","numerical_id":1344}]},
+  {"id":"football","name":"Football","numerical_id":12,"event_count":78,"live_count":0,"leagues":["cfl","college_football_team_futures","efootball_-_gg_league"],"active":true,"main_markets":[{"id":"moneyline","name":"Moneyline","numerical_id":878},{"id":"point_spread","name":"Point Spread","numerical_id":1117},{"id":"total_points","name":"Total Points","numerical_id":1344}]},
+  {"id":"soccer","name":"Soccer","numerical_id":24,"event_count":2192,"live_count":151,"leagues":["afc_-_champions_league","albania_-_kategoria_e_pare","albania_-_kategoria_superiore"],"active":true,"main_markets":[{"id":"moneyline","name":"Moneyline","numerical_id":878},{"id":"asian_handicap","name":"Asian Handicap","numerical_id":789},{"id":"total_goals","name":"Total Goals","numerical_id":1324}]}
+ ],
+ "updated_at":"2026-12-23T15:11:00Z"
+}

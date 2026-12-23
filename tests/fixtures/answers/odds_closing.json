@@ -1,0 +1,13 @@
+{
+ "data":{
+  "event_id":"china_-_cba_fujiansturgeons_liaoningflyingleopards_2026-12-23_b2",
+  "sport":"basketball",
+  "league":"china_-_cba",
+  "home_team":"Liaoning Flying Leopards",
+  "away_team":"Fujian Sturgeons",
+  "event_start_time":"2026-12-23T11:35Z",
+  "captured_at":"2026-12-23T11:39:11.222740339Z",
+  "books":{"pinnacle":{"odds":[{"sportsbook":"pinnacle","market_type":"1st_half_point_spread","market_id":"1642282941_1st_half_point_spread_1_-5.5","selection":"Liaoning Flying Leopards","selection_type":"home","selection_id":"home","canonical_key":"china_-_cba_fujiansturgeons_liaoningflyingleopards_2026-12-23_b2:1st_half_point_spread:home:-5.5","line":-5.5,"odds_american":-121,"odds_decimal":1.8264462809917354,"implied_probability":0.5475113122171946,"no_vig_probability":0.5121511604358217,"fair_close_decimal":1.9525485388904265,"closing_probability":0.5134463797663212,"source_updated_at":"2026-12-23T11:34:53.361791928Z","market_segment":"1st_half"}],"captured_at":"2026-12-23T11:35:58.095151772Z","seconds_before_kickoff":-58,"capture_trigger":"transition","is_final":true},"draftkings":{"odds":[{"sportsbook":"draftkings","market_type":"1st_half_point_spread","market_id":"2_87793123","selection":"Fujian","selection_type":"away","selection_id":"0HC87793123P550_3","canonical_key":"china_-_cba_fujiansturgeons_liaoningflyingleopards_2026-12-23_b2:1st_half_point_spread:away:5.5","line":5.5,"odds_american":-110,"odds_decimal":1.9090909090909092,"implied_probability":0.5238095238095238,"no_vig_probability":0.48987854251012153,"fair_close_decimal":2.0413223140495864,"closing_probability":0.4887959845439764,"source_updated_at":"2026-12-23T11:35:45.33761867Z","market_segment":"1st_half"}],"captured_at":"2026-12-23T11:35:48.018503409Z","seconds_before_kickoff":-48,"capture_trigger":"transition","is_final":true}}
+ },
+ "updated_at":"2026-12-23T15:11:00Z"
+}

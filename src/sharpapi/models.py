@@ -166,6 +166,9 @@ class APIResponse(BaseModel, Generic[T]):
     # Top-level freshness stamp sent by the list endpoints.
     updated_at: str | None = None
     tier: str | None = None
+    # Set when the server ignored part of the request, for example
+    # ``include_futures`` on a plan that does not include it.
+    warning: str | None = None
 
     def to_dataframe(self, flatten: bool = True):
         """Convert response data to a pandas DataFrame.
@@ -318,6 +321,80 @@ class OddsLine(BaseModel):
     sportsbook_ref: EntityRef | None = None
 
 
+class EventOdds(BaseModel):
+    """One event with its odds rows.
+
+    An entry of ``odds.batch()``, and of ``odds.get(group_by="event")``.
+    """
+
+    event_id: str
+    event_name: str | None = None
+    sport: str | None = None
+    league: str | None = None
+    start_time: str | None = None
+    # Whether any price in ``odds`` is live. For the game's own status, read
+    # ``Event.status``.
+    is_live: bool = False
+    odds: list[OddsLine] = Field(default_factory=list)
+
+    model_config = {"extra": "allow"}
+
+
+class OddsBatch(BaseModel):
+    """The answer of ``odds.batch()``: one entry per requested event that has odds.
+
+    An event without odds (it has ended, it does not exist, or nothing matches
+    the filters) is left out of ``events``. The API does not list it anywhere
+    else, so compare the ids if you need to know.
+    """
+
+    events: list[EventOdds] = Field(default_factory=list)
+
+    model_config = {"extra": "allow"}
+
+
+# =============================================================================
+# Odds Comparison  (GET /odds/comparison)
+# =============================================================================
+
+
+class OddsComparisonBook(BaseModel):
+    """One sportsbook's price within ``OddsComparisonRow.books``."""
+
+    sportsbook: str
+    odds_american: int | float
+    odds_decimal: float
+    # When SharpAPI last refreshed the price, and when the price last changed.
+    timestamp: str | None = None
+    price_updated_at: str | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class OddsComparisonHold(BaseModel):
+    """One sportsbook's hold (%) on the market, in ``OddsComparisonRow.book_holds``."""
+
+    sportsbook: str
+    hold: float
+
+    model_config = {"extra": "allow"}
+
+
+class OddsComparisonRow(BaseModel):
+    """One selection of an event, with each sportsbook's price, best price first."""
+
+    market_type: str
+    selection: str
+    line: float | None = None
+    # Player-prop selections only.
+    player_name: str | None = None
+    books: list[OddsComparisonBook] = Field(default_factory=list)
+    # None when no sportsbook also prices the other side.
+    book_holds: list[OddsComparisonHold] | None = None
+
+    model_config = {"extra": "allow"}
+
+
 # =============================================================================
 # Best Odds  (GET /odds/best)
 # =============================================================================
@@ -398,8 +475,10 @@ class EVOpportunity(BaseModel):
     fair_probability: float | None = Field(
         None, validation_alias=AliasChoices("fair_probability", "true_probability")
     )
-    ev_percentage: float = Field(
-        validation_alias=AliasChoices("ev_percentage", "ev_percent")
+    # Expected value in percent: 4.2 means 4.2% EV. None on a suspended row
+    # (``is_suspended``), where the edge is not known.
+    ev_percentage: float | None = Field(
+        None, validation_alias=AliasChoices("ev_percentage", "ev_percent")
     )
     kelly_percent: float | None = Field(
         None, validation_alias=AliasChoices("kelly_percent", "kelly_fraction")
@@ -869,8 +948,43 @@ class ClosingOddsLine(BaseModel):
     sportsbook_ref: EntityRef | None = None
 
 
+class ClosingBook(BaseModel):
+    """One sportsbook's closing line, in ``ClosingSnapshot.books``."""
+
+    odds: list[ClosingOddsLine] = Field(default_factory=list)
+    captured_at: str | None = None
+    # Negative when the line was captured after the scheduled start.
+    seconds_before_kickoff: int | None = None
+    # What led to the capture: "transition", "kickoff", "disappearance",
+    # "evict" or "backfill".
+    capture_trigger: str | None = None
+    is_final: bool | None = None
+
+    model_config = {"extra": "allow"}
+
+
+class ClosingContinuity(BaseModel):
+    """How a rescheduled tennis match's old ID leads to its new one."""
+
+    requested_event_id: str | None = None
+    target_event_id: str | None = None
+    path: list[str] | None = None
+    # True when home and away are reversed on the new ID.
+    swapped: bool | None = None
+    # Whose closing line ``ClosingSnapshot.books`` holds: "target" or "requested".
+    served_from: str | None = None
+    # The requested ID's own closing line, when ``books`` holds the new ID's.
+    original_close: ClosingSnapshot | None = None
+
+    model_config = {"extra": "allow"}
+
+
 class ClosingSnapshot(BaseModel):
-    """Closing-line snapshot for an event, grouped by sportsbook."""
+    """Closing-line snapshot for an event, keyed by sportsbook.
+
+    ``books`` is empty when no closing line has been captured. The prices of one
+    sportsbook are in ``snapshot.books["pinnacle"].odds``.
+    """
 
     event_id: str
     sport: str | None = None
@@ -879,12 +993,17 @@ class ClosingSnapshot(BaseModel):
     away_team: str | None = None
     event_start_time: str | None = None
     captured_at: str | None = None
-    books: dict[str, list[ClosingOddsLine]] = Field(default_factory=dict)
+    books: dict[str, ClosingBook] = Field(default_factory=dict)
+    # Only when a tennis match's old ID was linked to a later one.
+    continuity: ClosingContinuity | None = None
     # Optional structured refs (additive, non-breaking).
     home: TeamRef | None = None
     away: TeamRef | None = None
     sport_ref: SportRef | None = None
     league_ref: EntityRef | None = None
+
+
+ClosingContinuity.model_rebuild()
 
 
 # =============================================================================
