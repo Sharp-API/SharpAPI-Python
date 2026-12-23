@@ -42,12 +42,58 @@ evs = client.ev.get(min_ev=3.0, sport="basketball")
 for opp in evs.data:
     print(f"+{opp.ev_percentage:.1f}% EV on {opp.selection} @ {opp.sportsbook}")
     if opp.kelly_percent:
-        print(f"  Kelly: {opp.kelly_percent:.1%} of bankroll")
+        print(f"  Kelly: {opp.kelly_percent:.1f}% of bankroll")
 
 # --- Best odds across books ---
+# At least one of sport, league or event is required.
 odds = client.odds.best(league="nba", market="moneyline")
 for line in odds.data:
-    print(f"{line.home_team} vs {line.away_team}: {line.selection} {line.odds_american}")
+    print(f"{line.event_name}: {line.selection} {line.best_odds.american} @ {line.best_book}")
+```
+
+## Paging
+
+`odds.get()`, `events.list()` and the opportunity calls return 50 rows by default and at most 200. `pagination` says how to read the next ones:
+
+```python
+cursor = None
+while True:
+    page = client.odds.get(league="nba", limit=200, cursor=cursor)
+    for line in page.data:
+        print(line.sportsbook, line.selection, line.odds_american)
+    cursor = page.pagination.next_cursor
+    if cursor is None:
+        break
+```
+
+`odds.get()`, `events.list()` and `ev.get()` (in its default order) take a `cursor`. Page the other lists by `offset`:
+
+```python
+offset = 0
+while offset is not None:
+    page = client.arbitrage.get(limit=200, offset=offset)
+    for arb in page.data:
+        print(arb.event_name, arb.profit_percent)
+    offset = page.pagination.next_offset
+```
+
+## Odds by Event
+
+```python
+# Every sportsbook's price for each selection, best price first
+for row in client.odds.comparison(event_id="abc123", market="moneyline").data:
+    for price in row.books:
+        print(f"{row.selection}: {price.odds_american} @ {price.sportsbook}")
+
+# The odds of several events in one request
+batch = client.odds.batch(event_ids=["abc123", "def456"], market="moneyline")
+for event in batch.data.events:
+    print(event.event_name, len(event.odds))
+
+# The closing line of each sportsbook
+closing = client.odds.closing(event_id="abc123")
+for sportsbook, line in closing.books.items():
+    print(sportsbook, line.captured_at, len(line.odds))
 ```
 
 ## Streaming
@@ -59,12 +105,12 @@ stream = client.stream.opportunities(league="nba")
 
 @stream.on("ev:detected")
 def on_ev(data):
-    for opp in data:
+    for opp in data["opportunities"]:
         print(f"+EV: {opp['selection']} {opp['ev_percentage']}% @ {opp['sportsbook']}")
 
 @stream.on("arb:detected")
 def on_arb(data):
-    for arb in data:
+    for arb in data["opportunities"]:
         print(f"Arb: {arb['profit_percent']}%: {arb['event_name']}")
 
 stream.connect()  # Blocks, processing events
@@ -75,8 +121,10 @@ Or iterate over events:
 ```python
 for event_type, data in stream.iter_events():
     if event_type == "ev:detected":
-        print(data)
+        print(data["opportunities"])
 ```
+
+One API key holds as many streams as your plan allows. When a newer connection takes the place of this one, the stream sends a last event, `displaced`, and ends without reconnecting.
 
 ## All Resources
 
@@ -86,6 +134,7 @@ client.odds.get(sport="basketball", league="nba")
 client.odds.best(league="nfl", market="moneyline")
 client.odds.comparison(event_id="abc123")
 client.odds.batch(event_ids=["abc123", "def456"])
+client.odds.closing(event_id="abc123")
 
 # Opportunities
 client.ev.get(min_ev=2.0, sportsbook="draftkings")
@@ -98,6 +147,7 @@ client.sports.list()
 client.leagues.list(sport="basketball")
 client.sportsbooks.list()
 client.events.list(league="nba", live=True)
+client.events.get("abc123")
 
 # Account
 client.account.me()       # Tier, limits, features
@@ -117,14 +167,16 @@ Every opportunity response includes staleness metadata to avoid acting on stale 
 ```python
 arbs = client.arbitrage.get()
 for arb in arbs.data:
-    if arb.possibly_stale:
-        print(f"  Skipping: odds may be stale ({arb.oldest_odds_age_seconds}s old)")
+    if arb.line_unchanged:
+        print(f"  Skipping: a price has not changed for {arb.oldest_odds_age_seconds}s")
         continue
     if "LIVE_HIGH_PROFIT_SUSPICIOUS" in arb.warnings:
         print(f"  Skipping: suspicious live arbitrage opportunity")
         continue
     print(f"Actionable: {arb.profit_percent}%")
 ```
+
+While the sharp price of a live game is suspended, its +EV rows stay, with `is_suspended=True` and `ev_percentage=None`. `ev.get(min_ev=...)` leaves these rows out.
 
 ## Rate Limits
 

@@ -32,15 +32,15 @@ ADDRESSES = {
     "/opportunities/middles": "middles",
     "/opportunities/low_hold": "low_hold",
     "/gamestate": "gamestate",
+    "/sports": "sports",
+    "/leagues": "leagues",
+    "/sportsbooks": "sportsbooks",
     "/events": "events",
     f"/events/{EVENT_ID}": "event",
     f"/events/{FINAL_ID}": "event_final",
     f"/events/{EVENT_ID}/markets": "event_markets",
     "/account": "account",
     "/account/usage": "account_usage",
-    "/sports": "sports",
-    "/leagues": "leagues",
-    "/sportsbooks": "sportsbooks",
 }
 
 
@@ -52,8 +52,8 @@ def recorded(name: str) -> dict[str, Any]:
 class RecordedAPI:
     """Answers as the API does, and remembers what it was asked.
 
-    An address that the API does not have answers 404. A test can replace an answer:
-    ``api.answers["ev"] = {...}``.
+    The recorded page is followed by one empty page, the last. An address that the API
+    does not have answers 404. A test can replace an answer: ``api.answers["ev"] = {...}``.
     """
 
     def __init__(self) -> None:
@@ -70,6 +70,9 @@ class RecordedAPI:
             error = {"code": "not_found", "message": "Endpoint not found"}
             return httpx.Response(404, json={"error": error})
         answer = self.answers.get(name) or recorded(name)
+        if params.get("cursor") or int(params.get("offset", 0)) > 0:
+            last = {"limit": 50, "offset": 0, "count": 0, "has_more": False, "next_offset": None}
+            answer = {**answer, "data": [], "pagination": last}
         return httpx.Response(200, json=answer)
 
     def connect(self, client: SharpAPI) -> SharpAPI:

@@ -18,6 +18,7 @@ Example::
 """
 
 from ._utils import american_to_decimal, american_to_probability, decimal_to_american
+from ._version import __version__ as __version__
 from .async_client import AsyncSharpAPI
 from .client import SharpAPI
 from .exceptions import (
@@ -81,8 +82,6 @@ from .models import (
     TeamRef,
 )
 from .streaming import EventStream
-
-__version__ = "0.4.3"
 
 __all__ = [
     # Clients
