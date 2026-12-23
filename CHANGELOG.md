@@ -14,10 +14,12 @@ All notable changes to the `sharpapi` Python SDK are documented here.
   - `sports.get(id)`, `leagues.get(id)` and `sportsbooks.get(id)` read the item from the list, because the API has no address for a single one. An unknown id raises `SharpAPIError` with code `not_found` and status 404.
 - `odds.closing()` raised for every event that has a closing line. Each value of `ClosingSnapshot.books` is now a `ClosingBook`: the prices are in `odds`, beside `captured_at`, `seconds_before_kickoff`, `capture_trigger` and `is_final`.
 - `ev.get()` raised when a row on the page was suspended, because the API sends `ev_percentage: null` for it. `EVOpportunity.ev_percentage` is now `float | None`: it is `None` when `is_suspended` is `True`.
+- Docstrings: `limit` is 1 to 200, not 500, and `sort` has no effect on `odds.get()`.
 
 ### Added
 
 - `EventStream.last_event_id`: the id the stream will send as `Last-Event-ID` on its next connect, or `None`.
+- `APIResponse.pagination`: `limit`, `offset`, `count`, `total`, `has_more`, `next_offset`, `next_cursor` and `warning`. It was dropped until now, so there was no way to tell that there is another page. `odds.get()`, `events.list()` and `ev.get()` take the cursor back as `cursor=`.
 - `APIResponse.warning`: set when the API ignored part of a request.
 - `odds.batch()` takes `sportsbook`, `market`, `market_segment`, `competition_ids` and `include_futures`.
 

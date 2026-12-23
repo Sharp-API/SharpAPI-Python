@@ -89,11 +89,29 @@ class EntityRef(BaseModel):
 
 
 class Pagination(BaseModel):
-    limit: int
-    offset: int
-    has_more: bool
-    next_offset: int | None = None
+    """Where a page sits in the full result. Attached at ``APIResponse.pagination``.
+
+    ``has_more`` is the only sign that there is another page. To read it, send
+    ``next_cursor`` back as ``cursor=`` when the answer has one, otherwise
+    ``next_offset`` as ``offset=``.
+    """
+
+    limit: int | None = None
+    offset: int | None = None
+    has_more: bool = False
+    # Number of rows on this page.
+    count: int | None = None
+    # Size of the full result. Not every endpoint sends it.
     total: int | None = None
+    next_offset: int | None = None
+    # Opaque. Not every endpoint sends one, so its absence does not mean that
+    # this is the last page.
+    next_cursor: str | None = None
+    # Set when the server adjusted the request, for example a ``limit`` above
+    # the maximum or a cursor it does not recognize.
+    warning: str | None = None
+
+    model_config = {"extra": "allow"}
 
 
 class StoreReadiness(BaseModel):
@@ -144,6 +162,7 @@ class ResponseMeta(BaseModel):
 
     count: int | None = None
     total: int | None = None
+    # The API sends paging beside ``data``: read ``APIResponse.pagination``.
     pagination: Pagination | None = None
     #: Empty-result attribution; sent only when ``data`` came back empty.
     store: StoreReadiness | None = None
@@ -161,6 +180,8 @@ class APIResponse(BaseModel, Generic[T]):
 
     success: bool | None = None
     data: T
+    # Sent by the list endpoints. ``None`` on an answer that has no pages.
+    pagination: Pagination | None = None
     meta: ResponseMeta | None = None
     timestamp: str | None = None
     # Top-level freshness stamp sent by the list endpoints.

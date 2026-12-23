@@ -195,6 +195,7 @@ class _AsyncOddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[EventOdds]]: ...
 
     @overload
@@ -212,6 +213,7 @@ class _AsyncOddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[OddsLine]]: ...
 
     async def get(
@@ -228,6 +230,7 @@ class _AsyncOddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[OddsLine]] | APIResponse[list[EventOdds]]:
         """Get current odds snapshot."""
         data = await self._client._get("/odds", {
@@ -248,6 +251,7 @@ class _AsyncOddsResource:
             "season_type": season_type,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return parse_response(data, odds_row_model(group_by))
 
@@ -386,6 +390,7 @@ class _AsyncEVResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[EVOpportunity]]:
         """Get +EV opportunities. Requires Pro tier or higher."""
         data = await self._client._get("/opportunities/ev", {
@@ -403,6 +408,7 @@ class _AsyncEVResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return parse_response(data, EVOpportunity)
 
@@ -618,12 +624,16 @@ class _AsyncEventsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[Event]]:
         """List events.
 
         ``season_type`` filters on ``"Preseason"`` or ``"Regular Season"``
         (case-insensitive; ``regular_season`` also works). Events with an
         unknown season type are never matched by it.
+
+        ``limit`` is 1 to 200 (default 50). For the next page, send
+        ``pagination.next_cursor`` of the answer back as ``cursor``.
         """
         data = await self._client._get("/events", {
             "sport": sport,
@@ -632,6 +642,7 @@ class _AsyncEventsResource:
             "season_type": season_type,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return parse_response(data, Event)
 
