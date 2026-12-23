@@ -19,7 +19,7 @@ from .exceptions import (
     ValidationError,
     canonical_code,
 )
-from .models import APIResponse, EventOdds, OddsLine, RateLimitInfo, ResponseMeta
+from .models import APIResponse, EventOdds, OddsLine, Pagination, RateLimitInfo, ResponseMeta
 
 DEFAULT_BASE_URL = "https://api.sharpapi.io"
 DEFAULT_TIMEOUT = 30.0
@@ -84,9 +84,11 @@ def parse_object_response(raw: dict, model_class: type[M]) -> APIResponse[M]:
 def _envelope(raw: dict, data: Any) -> APIResponse:
     """Everything beside ``data``, around data that is already parsed."""
     meta_raw = raw.get("meta")
+    pagination_raw = raw.get("pagination")
     return APIResponse(
         success=raw.get("success"),
         data=data,
+        pagination=Pagination.model_validate(pagination_raw) if pagination_raw else None,
         meta=ResponseMeta.model_validate(meta_raw) if meta_raw else None,
         timestamp=raw.get("timestamp"),
         updated_at=raw.get("updated_at"),

@@ -298,6 +298,7 @@ _ODDS_KWARG_SAMPLES = {
     "season_type": "Preseason",
     "limit": 1,
     "offset": 0,
+    "cursor": "ZXhhbXBsZS1jdXJzb3I",
 }
 
 

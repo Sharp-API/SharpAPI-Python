@@ -206,6 +206,7 @@ class _OddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[EventOdds]]: ...
 
     @overload
@@ -223,6 +224,7 @@ class _OddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[OddsLine]]: ...
 
     def get(
@@ -239,6 +241,7 @@ class _OddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[OddsLine]] | APIResponse[list[EventOdds]]:
         """Get current odds snapshot.
 
@@ -255,12 +258,15 @@ class _OddsResource:
             market: Filter by market type(s).
             event: Filter by event ID(s). Sent on the wire as ``event_id``.
             live: Filter by live status.
-            sort: Sort field (prefix with - for descending).
+            sort: Has no effect: the API returns odds in start-time order. Kept so
+                that existing calls keep working.
             group_by: ``"event"`` returns one ``EventOdds`` per event, with its rows
                 in ``odds``. ``limit`` then counts events.
             season_type: ``"Preseason"`` or ``"Regular Season"``.
-            limit: Max results (1-500, default 50).
-            offset: Pagination offset.
+            limit: Max results (1-200, default 50).
+            offset: Pagination offset, at most 500. Use ``cursor`` to read further.
+            cursor: ``pagination.next_cursor`` of the previous page, with the same
+                filters. Grouped results page by ``offset`` only.
         """
         data = self._client._get("/odds", {
             "sportsbook": sportsbook,
@@ -280,6 +286,7 @@ class _OddsResource:
             "season_type": season_type,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return _parse_response(data, odds_row_model(group_by))
 
@@ -422,6 +429,7 @@ class _EVResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[EVOpportunity]]:
         """Get +EV opportunities.
 
@@ -440,8 +448,10 @@ class _EVResource:
             date_range: "today", "tomorrow", or "week".
             live: Filter live/prematch.
             sort: Sort field ("-ev" default, "confidence", "kelly", "time", "book_count").
-            limit: Max results (1-500, default 50).
+            limit: Max results (1-200, default 50).
             offset: Pagination offset.
+            cursor: ``pagination.next_cursor`` of the previous page. Sent with the
+                default sort order only.
         """
         data = self._client._get("/opportunities/ev", {
             "sport": sport,
@@ -458,6 +468,7 @@ class _EVResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return _parse_response(data, EVOpportunity)
 
@@ -497,7 +508,7 @@ class _ArbitrageResource:
             live: Filter live/prematch.
             sort: Sort field ("-profit" default, "time", "sport", "market").
             group: "best" = highest-profit per event+market.
-            limit: Max results (1-500, default 50).
+            limit: Max results (1-200, default 50).
             offset: Pagination offset.
         """
         data = self._client._get("/opportunities/arbitrage", {
@@ -551,7 +562,7 @@ class _MiddlesResource:
             live: Filter live/prematch.
             state: US state for deep links (default: "pa").
             sort: Sort field ("quality" default, "ev", "probability", "middle_size").
-            limit: Max results (1-500, default 50).
+            limit: Max results (1-200, default 50).
             offset: Pagination offset.
         """
         data = self._client._get("/opportunities/middles", {
@@ -601,7 +612,7 @@ class _LowHoldResource:
             live: Filter live/prematch.
             state: US state for deep links.
             sort: Sort field ("hold" default, "market", "sport").
-            limit: Max results (1-500, default 50).
+            limit: Max results (1-200, default 50).
             offset: Pagination offset.
         """
         data = self._client._get("/opportunities/low_hold", {
@@ -721,12 +732,16 @@ class _EventsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        cursor: str | None = None,
     ) -> APIResponse[list[Event]]:
         """List events.
 
         ``season_type`` filters on ``"Preseason"`` or ``"Regular Season"``
         (case-insensitive; ``regular_season`` also works). Events with an
         unknown season type are never matched by it.
+
+        ``limit`` is 1 to 200 (default 50). For the next page, send
+        ``pagination.next_cursor`` of the answer back as ``cursor``.
         """
         data = self._client._get("/events", {
             "sport": sport,
@@ -735,6 +750,7 @@ class _EventsResource:
             "season_type": season_type,
             "limit": limit,
             "offset": offset,
+            "cursor": cursor,
         })
         return _parse_response(data, Event)
 
