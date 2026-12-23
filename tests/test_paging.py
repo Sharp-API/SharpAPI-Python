@@ -23,6 +23,7 @@ def test_pagination_reaches_the_caller(call):
 @pytest.mark.parametrize(
     ("method", "answer"),
     [
+        ("odds.best", "odds_best"),
         ("ev.get", "ev"),
         ("events.list", "events"),
     ],
