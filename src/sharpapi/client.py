@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Literal, overload
 from urllib.parse import quote, urlencode
 
 import httpx
@@ -14,9 +14,13 @@ from ._base import (
     DEFAULT_TIMEOUT,
     RETRY_MAX_ATTEMPTS,
     AuthMethod,
+    batch_body,
+    find_by_id,
     handle_errors,
     make_headers,
     normalize_base_url,
+    odds_row_model,
+    parse_object_response,
     parse_rate_limit,
     parse_response,
     retry_delay,
@@ -31,12 +35,15 @@ from .models import (
     BestOddsSelection,
     ClosingSnapshot,
     Event,
+    EventOdds,
     EVOpportunity,
     GameState,
     League,
     LowHoldOpportunity,
     Market,
     MiddleOpportunity,
+    OddsBatch,
+    OddsComparisonRow,
     OddsLine,
     RateLimitInfo,
     SeasonType,
@@ -182,6 +189,26 @@ class _OddsResource:
     def __init__(self, client: SharpAPI):
         self._client = client
 
+    # "event" is also a str, and a value held in a str variable still has to be
+    # accepted, so the two overloads overlap on purpose: the first one wins.
+    @overload
+    def get(  # pyright: ignore[reportOverlappingOverload]
+        self,
+        *,
+        sportsbook: str | list[str] | None = None,
+        sport: str | list[str] | None = None,
+        league: str | list[str] | None = None,
+        market: str | list[str] | None = None,
+        event: str | list[str] | None = None,
+        live: bool | None = None,
+        sort: str | None = None,
+        group_by: Literal["event"],
+        season_type: SeasonType | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> APIResponse[list[EventOdds]]: ...
+
+    @overload
     def get(
         self,
         *,
@@ -196,7 +223,23 @@ class _OddsResource:
         season_type: SeasonType | None = None,
         limit: int | None = None,
         offset: int | None = None,
-    ) -> APIResponse[list[OddsLine]]:
+    ) -> APIResponse[list[OddsLine]]: ...
+
+    def get(
+        self,
+        *,
+        sportsbook: str | list[str] | None = None,
+        sport: str | list[str] | None = None,
+        league: str | list[str] | None = None,
+        market: str | list[str] | None = None,
+        event: str | list[str] | None = None,
+        live: bool | None = None,
+        sort: str | None = None,
+        group_by: str | None = None,
+        season_type: SeasonType | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> APIResponse[list[OddsLine]] | APIResponse[list[EventOdds]]:
         """Get current odds snapshot.
 
         Results are ordered by event_start_time ascending, so page 1 is the
@@ -213,7 +256,8 @@ class _OddsResource:
             event: Filter by event ID(s). Sent on the wire as ``event_id``.
             live: Filter by live status.
             sort: Sort field (prefix with - for descending).
-            group_by: Group results (e.g. "event").
+            group_by: ``"event"`` returns one ``EventOdds`` per event, with its rows
+                in ``odds``. ``limit`` then counts events.
             season_type: ``"Preseason"`` or ``"Regular Season"``.
             limit: Max results (1-500, default 50).
             offset: Pagination offset.
@@ -237,7 +281,7 @@ class _OddsResource:
             "limit": limit,
             "offset": offset,
         })
-        return _parse_response(data, OddsLine)
+        return _parse_response(data, odds_row_model(group_by))
 
     def best(
         self,
@@ -275,18 +319,60 @@ class _OddsResource:
         event_id: str,
         *,
         market: str | None = None,
-    ) -> APIResponse[list[OddsLine]]:
-        """Get side-by-side odds comparison for an event."""
+    ) -> APIResponse[list[OddsComparisonRow]]:
+        """Get side-by-side odds comparison for an event.
+
+        Returns one row per selection. ``row.books`` has each sportsbook's price,
+        best price first.
+        """
         data = self._client._get("/odds/comparison", {
             "event_id": event_id,
             "market": market,
         })
-        return _parse_response(data, OddsLine)
+        return _parse_response(data, OddsComparisonRow)
 
-    def batch(self, event_ids: list[str]) -> APIResponse[list[OddsLine]]:
-        """Batch odds lookup for multiple events."""
-        data = self._client._post("/odds/batch", {"event_ids": event_ids})
-        return _parse_response(data, OddsLine)
+    def batch(
+        self,
+        event_ids: list[str],
+        *,
+        sportsbook: str | None = None,
+        market: str | None = None,
+        market_segment: str | list[str] | None = None,
+        competition_ids: list[str] | None = None,
+        include_futures: bool | None = None,
+    ) -> APIResponse[OddsBatch]:
+        """Get the odds of several events in one request.
+
+        Returns one entry per event under ``data.events``, each with its own
+        ``odds`` list::
+
+            batch = client.odds.batch(["evt_1", "evt_2"], market="moneyline")
+            for event in batch.data.events:
+                print(event.event_name, len(event.odds))
+
+        An event without odds (it has ended, it does not exist, or nothing
+        matches the filters) is left out of ``data.events``, without an error. The
+        API does not list the missing ids. An answer of more than 100,000 rows is
+        refused: narrow the request with ``sportsbook`` or ``market``.
+
+        Args:
+            event_ids: Event IDs, as many as your plan allows in one request.
+            sportsbook: One sportsbook ID. This endpoint does not take several.
+            market: One market type. This endpoint does not take several.
+            market_segment: Filter by contest slice(s), e.g. "1st_half".
+            competition_ids: Filter by competition ID(s).
+            include_futures: Include futures markets (Enterprise plan). On another
+                plan they are left out and ``warning`` says so.
+        """
+        data = self._client._post("/odds/batch", batch_body(
+            event_ids,
+            sportsbook=sportsbook,
+            market=market,
+            market_segment=market_segment,
+            competition_ids=competition_ids,
+            include_futures=include_futures,
+        ))
+        return parse_object_response(data, OddsBatch)
 
     def closing(
         self,
@@ -296,7 +382,8 @@ class _OddsResource:
     ) -> ClosingSnapshot:
         """Get closing-line snapshot for an event.
 
-        Returns the captured closing odds grouped by sportsbook. If no
+        Returns the captured closing odds grouped by sportsbook:
+        ``snapshot.books["pinnacle"].odds`` has that sportsbook's prices. If no
         closing data has been captured for the event, the returned
         ``ClosingSnapshot.books`` mapping will be empty.
 
@@ -427,28 +514,6 @@ class _ArbitrageResource:
             "offset": offset,
         })
         return _parse_response(data, ArbitrageOpportunity)
-
-    def csv(
-        self,
-        *,
-        sport: str | list[str] | None = None,
-        league: str | list[str] | None = None,
-        min_profit: float | None = None,
-        limit: int | None = None,
-    ) -> str:
-        """Get arbitrage opportunities as CSV text."""
-        data = self._client._get("/opportunities/arbitrage", {
-            "sport": sport,
-            "league": league,
-            "min_profit": min_profit,
-            "limit": limit,
-            "format": "csv",
-        })
-        # CSV format returns raw text, but our _get parses JSON.
-        # The server returns JSON-wrapped CSV or raw text.
-        if isinstance(data, dict) and "data" in data:
-            return data["data"]
-        return str(data)
 
 
 class _MiddlesResource:
@@ -602,10 +667,11 @@ class _SportsResource:
         return _parse_response(data, Sport)
 
     def get(self, sport_id: str) -> Sport:
-        """Get a specific sport."""
-        data = self._client._get(f"/sports/{sport_id}")
-        raw = data.get("data", data)
-        return Sport.model_validate(raw)
+        """Get a specific sport by its id, from the list.
+
+        Raises ``SharpAPIError`` with code ``not_found`` for an unknown id.
+        """
+        return find_by_id(self.list().data, sport_id, "sport")
 
 
 class _LeaguesResource:
@@ -618,10 +684,11 @@ class _LeaguesResource:
         return _parse_response(data, League)
 
     def get(self, league_id: str) -> League:
-        """Get a specific league."""
-        data = self._client._get(f"/leagues/{league_id}")
-        raw = data.get("data", data)
-        return League.model_validate(raw)
+        """Get a specific league by its id, from the list.
+
+        Raises ``SharpAPIError`` with code ``not_found`` for an unknown id.
+        """
+        return find_by_id(self.list().data, league_id, "league")
 
 
 class _SportsbooksResource:
@@ -634,10 +701,11 @@ class _SportsbooksResource:
         return _parse_response(data, Sportsbook)
 
     def get(self, book_id: str) -> Sportsbook:
-        """Get a specific sportsbook."""
-        data = self._client._get(f"/sportsbooks/{book_id}")
-        raw = data.get("data", data)
-        return Sportsbook.model_validate(raw)
+        """Get a specific sportsbook by its id, from the list.
+
+        Raises ``SharpAPIError`` with code ``not_found`` for an unknown id.
+        """
+        return find_by_id(self.list().data, book_id, "sportsbook")
 
 
 class _EventsResource:

@@ -7,10 +7,23 @@ All notable changes to the `sharpapi` Python SDK are documented here.
 ### Fixed
 
 - SSE streams now resume after a reconnect instead of starting over. The stream keeps the `id:` of the last event received and sends it back as the `Last-Event-ID` header when `connect()` reconnects, and when `connect()` or `iter_events()` is called again on the same stream. The server then replays the events missed while disconnected. When it cannot (the id is too old, or the filters changed), the `connected` event says `resumed: false` with a `fallback_reason` and a full snapshot follows, ending in `snapshot:complete` with `mode: "full_resync"`: replace what you hold with it. Until now the SDK ignored the `id:` field, so every reconnect received a full snapshot. Events without an id (heartbeats, snapshot rows) leave the stored id unchanged, an empty `id:` clears it, and an event the connection loses before it is complete does not change it.
+- Six calls raised on every answer, or on every answer with data. They work now, on both clients:
+  - `odds.comparison()` returns `OddsComparisonRow` rows, one per selection: `books` has each sportsbook's price, best price first, and `book_holds` each sportsbook's hold on the market, where the API sends it.
+  - `odds.batch()` returns one `OddsBatch`. `response.data.events` has an `EventOdds` per event, with its rows in `odds`. An event without odds is left out, without an error.
+  - `odds.get(group_by="event")` returns the same `EventOdds` groups. `limit` then counts events.
+  - `sports.get(id)`, `leagues.get(id)` and `sportsbooks.get(id)` read the item from the list, because the API has no address for a single one. An unknown id raises `SharpAPIError` with code `not_found` and status 404.
+- `odds.closing()` raised for every event that has a closing line. Each value of `ClosingSnapshot.books` is now a `ClosingBook`: the prices are in `odds`, beside `captured_at`, `seconds_before_kickoff`, `capture_trigger` and `is_final`.
+- `ev.get()` raised when a row on the page was suspended, because the API sends `ev_percentage: null` for it. `EVOpportunity.ev_percentage` is now `float | None`: it is `None` when `is_suspended` is `True`.
 
 ### Added
 
 - `EventStream.last_event_id`: the id the stream will send as `Last-Event-ID` on its next connect, or `None`.
+- `APIResponse.warning`: set when the API ignored part of a request.
+- `odds.batch()` takes `sportsbook`, `market`, `market_segment`, `competition_ids` and `include_futures`.
+
+### Removed
+
+- `arbitrage.csv()`. The API has no CSV answer, so the call returned the JSON rows. Use `client.arbitrage.get().to_dataframe().to_csv()`.
 
 ## 0.4.3 — 2026-11-24
 

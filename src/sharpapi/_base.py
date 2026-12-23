@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import random
-from typing import Literal
+from collections.abc import Iterable
+from typing import Any, Literal, Protocol, TypeVar
 
 import httpx
+from pydantic import BaseModel
 
 from .exceptions import (
     ERROR_CODE_TO_EXCEPTION,
+    NOT_FOUND,
     AuthenticationError,
     RateLimitedError,
     SharpAPIError,
@@ -16,7 +19,7 @@ from .exceptions import (
     ValidationError,
     canonical_code,
 )
-from .models import APIResponse, RateLimitInfo, ResponseMeta
+from .models import APIResponse, EventOdds, OddsLine, RateLimitInfo, ResponseMeta
 
 DEFAULT_BASE_URL = "https://api.sharpapi.io"
 DEFAULT_TIMEOUT = 30.0
@@ -54,8 +57,11 @@ def retry_delay(attempt: int) -> float:
     return random.uniform(0, ceiling)
 
 
+M = TypeVar("M", bound=BaseModel)
+
+
 def parse_response(raw: dict, model_class: type) -> APIResponse:
-    """Parse raw API JSON into a typed APIResponse."""
+    """Parse raw API JSON into a typed APIResponse whose ``data`` is a list."""
     # ``raw.get("data", [])`` only supplies a default when the key is absent.
     # List endpoints can return explicit ``"data": null`` for empty results,
     # which previously reached the validator and raised. This can
@@ -67,19 +73,76 @@ def parse_response(raw: dict, model_class: type) -> APIResponse:
         items = [model_class.model_validate(item) for item in data_raw]
     else:
         items = [model_class.model_validate(data_raw)]
+    return _envelope(raw, items)
 
-    meta = None
+
+def parse_object_response(raw: dict, model_class: type[M]) -> APIResponse[M]:
+    """Parse raw API JSON into a typed APIResponse whose ``data`` is one object."""
+    return _envelope(raw, model_class.model_validate(raw.get("data") or {}))
+
+
+def _envelope(raw: dict, data: Any) -> APIResponse:
+    """Everything beside ``data``, around data that is already parsed."""
     meta_raw = raw.get("meta")
-    if meta_raw:
-        meta = ResponseMeta.model_validate(meta_raw)
-
     return APIResponse(
         success=raw.get("success"),
-        data=items,
-        meta=meta,
+        data=data,
+        meta=ResponseMeta.model_validate(meta_raw) if meta_raw else None,
         timestamp=raw.get("timestamp"),
         updated_at=raw.get("updated_at"),
         tier=raw.get("tier"),
+        warning=raw.get("warning"),
+    )
+
+
+def odds_row_model(group_by: str | None) -> type[OddsLine] | type[EventOdds]:
+    """The row type of ``GET /odds``: the server groups by event and by nothing else."""
+    return EventOdds if group_by == "event" else OddsLine
+
+
+def batch_body(
+    event_ids: list[str],
+    *,
+    sportsbook: str | None,
+    market: str | None,
+    market_segment: str | list[str] | None,
+    competition_ids: list[str] | None,
+    include_futures: bool | None,
+) -> dict[str, Any]:
+    """The JSON body of ``POST /odds/batch``, without the filters that are not set."""
+    if isinstance(market_segment, list):
+        market_segment = ",".join(market_segment)
+    filters = {
+        "sportsbook": sportsbook,
+        "market": market,
+        "market_segment": market_segment,
+        "competition_ids": competition_ids,
+        "include_futures": include_futures,
+    }
+    return {"event_ids": event_ids, **{k: v for k, v in filters.items() if v is not None}}
+
+
+class _HasId(Protocol):
+    id: str
+
+
+Item = TypeVar("Item", bound=_HasId)
+
+
+def find_by_id(items: Iterable[Item], wanted: str, kind: str) -> Item:
+    """The item with this id, from a list the API returned.
+
+    The API has no address for a single sport, league or sportsbook, only the
+    lists, so ``get(id)`` reads the list. An id that is not on it raises what the
+    API raises for an unknown resource: code ``not_found``, status 404.
+    """
+    for item in items:
+        if item.id == wanted:
+            return item
+    raise SharpAPIError(
+        f"No {kind} with the id {wanted!r}. {kind}s.list() has every id.",
+        code=NOT_FOUND,
+        status=404,
     )
 
 
