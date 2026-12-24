@@ -30,25 +30,25 @@ from sharpapi import SharpAPI
 
 client = SharpAPI("sk_live_xxx")
 
-# --- Arbitrage opportunities ---
-arbs = client.arbitrage.get(min_profit=1.0, league="nba")
+# --- Best odds across books (Free+) ---
+# At least one of sport, league or event is required.
+odds = client.odds.best(league="nba", market="moneyline")
+for line in odds.data:
+    print(f"{line.event_name}: {line.selection} {line.best_odds.american} @ {line.best_book}")
+
+# --- Arbitrage opportunities (Hobby+) ---
+arbs = client.arbitrage.get(min_profit=1.0)
 for arb in arbs.data:
     print(f"{arb.profit_percent:.2f}% profit: {arb.event_name}")
     for leg in arb.legs:
         print(f"  {leg.sportsbook}: {leg.selection} @ {leg.odds_american} ({leg.stake_percent:.1f}%)")
 
-# --- +EV opportunities ---
+# --- +EV opportunities (Pro+) ---
 evs = client.ev.get(min_ev=3.0, sport="basketball")
 for opp in evs.data:
     print(f"+{opp.ev_percentage:.1f}% EV on {opp.selection} @ {opp.sportsbook}")
     if opp.kelly_percent:
         print(f"  Kelly: {opp.kelly_percent:.1f}% of bankroll")
-
-# --- Best odds across books ---
-# At least one of sport, league or event is required.
-odds = client.odds.best(league="nba", market="moneyline")
-for line in odds.data:
-    print(f"{line.event_name}: {line.selection} {line.best_odds.american} @ {line.best_book}")
 ```
 
 ## Pagination
@@ -130,7 +130,7 @@ One API key holds as many streams as your plan allows. When a newer connection t
 
 ```python
 # Odds
-client.odds.get(sport="basketball", league="nba")
+client.odds.get(sport="basketball", league="nba", limit=200)
 client.odds.best(league="nfl", market="moneyline")
 client.odds.comparison(event_id="abc123")
 client.odds.batch(event_ids=["abc123", "def456"])
@@ -153,10 +153,10 @@ client.events.get("abc123")
 client.account.me()       # Tier, limits, features
 client.account.usage()    # Request counts
 
-# Streaming
-client.stream.odds(league="nba")
+# Streaming (start with one league and one market)
+client.stream.odds(league="nba", market="moneyline")
 client.stream.opportunities(min_ev=3.0)
-client.stream.all(sport="basketball")
+client.stream.all(league="nba", market="moneyline")
 client.stream.event("event_id_here")
 ```
 
