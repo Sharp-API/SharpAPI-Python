@@ -2,6 +2,16 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
+## 0.5.1 — 2026-12-26
+
+### Changed
+
+- README Quick Start now opens with a Free-tier `odds.best(league="NBA", sportsbook="draftkings", market="moneyline")` call, adds plan labels to paid sections (`+EV` on Pro, Arbitrage on Hobby, Streaming as a paid add-on), sets `limit=200` on `odds.get()` examples, and scopes SSE and WebSocket odds stream examples with `market="moneyline"`.
+
+### Added
+
+- Automated README contract tests checking that the Quick Start stays Free-tier runnable, Python snippets parse cleanly, pagination examples use `limit=200`, and streaming examples pass a `market` filter.
+
 ## 0.5.0 — 2026-12-23
 
 ### Fixed
