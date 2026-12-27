@@ -2,6 +2,12 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
+## Unreleased
+
+### Added
+
+- The arbitrage models declare six fields the API sends. `ArbitrageLeg`: `max_bet` and `size_currency` (the largest bet the leg takes) and `price_updated_at`. `ArbitrageOpportunity`: `is_team_total`, `team_name` and `team_side`. They could already be read, as undeclared extras; now an editor and a type checker know them, and a field that is not in the answer reads `None` (`False` for `is_team_total`) instead of raising.
+
 ## 0.5.1 — 2026-12-26
 
 ### Changed
