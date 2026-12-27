@@ -774,9 +774,17 @@ class ArbitrageLeg(BaseModel):
         None, validation_alias=AliasChoices("implied_probability", "odds_probability")
     )
     stake_percent: float
+    # The largest bet the leg takes: at a sportsbook its maximum bet in USD, on
+    # an exchange the money waiting at the best price, in ``size_currency``.
+    # None means that no size is published, not zero.
+    max_bet: float | None = None
+    # Currency of ``max_bet`` on an exchange leg (ISO 4217).
+    size_currency: str | None = None
     # ISO 8601 last-refreshed (feed-freshness) timestamp for this leg's odd —
     # see OddsLine.timestamp.
     timestamp: str | None = None
+    # ``OddsLine.price_updated_at`` of this leg's price. None when that row is gone.
+    price_updated_at: str | None = None
     # ``OddsLine.id`` of this leg's price.
     odds_id: str | None = None
     # Link to the bet at the sportsbook. None when it gives no link.
@@ -809,6 +817,8 @@ class ArbitrageOpportunity(BaseModel):
     line: float | None = None
     profit_percent: float
     implied_total: float | None = None
+    # Always ``profit_percent`` minus 0.2, a flat allowance for costs. Exchange fees
+    # are separate: where known, they are already taken out of the odds.
     estimated_net_profit_percent: float | None = None
     start_time: str | None = None
     is_live: bool = False
@@ -824,6 +834,12 @@ class ArbitrageOpportunity(BaseModel):
     is_player_prop: bool = False
     player_name: str | None = None
     stat_category: str | None = None
+    # Team totals: ``team_name`` is the team whose total this is, None on every
+    # other row. ``team_side`` ("home" | "away") is only sent when that team
+    # matched one of the event's teams.
+    is_team_total: bool = False
+    team_name: str | None = None
+    team_side: str | None = None
     legs: list[ArbitrageLeg]
     detected_at: str | None = None
     # Optional structured refs (additive, non-breaking).
