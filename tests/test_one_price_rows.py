@@ -13,8 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from conftest import EVENT_ID, recorded
 
-from sharpapi import AsyncSharpAPI, SharpAPI, american_to_decimal
-from sharpapi._utils import fill_prices
+from sharpapi import AsyncSharpAPI, SharpAPI, _utils, american_to_decimal
 from sharpapi.models import BestOddsQuote, OddsLine
 from sharpapi.streaming import _parse_sse
 
@@ -105,7 +104,7 @@ def test_the_row_of_february_1():
     ],
 )
 def test_one_price_is_worked_out_as_the_api_rounds_it(sent, want):
-    assert fill_prices({"id": "1", **sent}) == {
+    assert _utils.fill_prices({"id": "1", **sent}) == {
         "id": "1", **dict(zip(("odds_american", "odds_decimal", "odds_probability"), want))
     }
 
@@ -120,7 +119,7 @@ def test_one_price_is_worked_out_as_the_api_rounds_it(sent, want):
     ],
 )
 def test_other_rows_stay_as_they_were_sent(row):
-    assert fill_prices(row) is row
+    assert _utils.fill_prices(row) is row
 
 
 def test_stream_rows_have_all_three():
