@@ -2,6 +2,12 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
+## 0.6.1 — 2026-12-29
+
+### Fixed
+
+- The prices that the SDK works out are rounded as the API rounds them: a tie goes up. American -320 gave 1.312 in decimal, and the API says 1.313. Of all American prices from -100000 to 100000, six had a last digit that was one too low.
+
 ## 0.6.0 — 2026-12-29
 
 ### Added
