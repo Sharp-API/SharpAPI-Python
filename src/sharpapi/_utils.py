@@ -26,13 +26,6 @@ def american_to_probability(american: int | float) -> float:
     return abs(american) / (abs(american) + 100)
 
 
-def probability_to_american(probability: float) -> int:
-    """Convert implied probability (0-1) to American odds."""
-    if probability <= 0.5:
-        return round(100 * (1 - probability) / probability)
-    return round(-100 * probability / (1 - probability))
-
-
 def fill_prices(row: dict[str, Any]) -> dict[str, Any]:
     """``row`` with all three prices if it carries one of them, else ``row`` as it is.
 
@@ -55,7 +48,7 @@ def fill_prices(row: dict[str, Any]) -> dict[str, Any]:
         american = decimal_to_american(decimal) if decimal > 1 else 0
         probability = round(1 / decimal, 4) if decimal > 1 else 0
     elif probability is not None:
-        american = probability_to_american(probability) if 0 < probability < 1 else 0
+        american = decimal_to_american(1 / probability) if 0 < probability < 1 else 0
         decimal = round(1 / probability, 3) if 0 < probability < 1 else 0
     return {
         **row,
