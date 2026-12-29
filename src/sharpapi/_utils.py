@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -26,6 +27,11 @@ def american_to_probability(american: int | float) -> float:
     return abs(american) / (abs(american) + 100)
 
 
+def _rounded(value: float, places: int) -> float:
+    """As the API rounds: a tie goes up, so -320 is 1.313. ``round`` takes 1.3125 to 1.312."""
+    return math.floor(value * 10**places + 0.5) / 10**places
+
+
 def fill_prices(row: dict[str, Any]) -> dict[str, Any]:
     """``row`` with all three prices if it carries one of them, else ``row`` as it is.
 
@@ -42,14 +48,14 @@ def fill_prices(row: dict[str, Any]) -> dict[str, Any]:
     if "american" in row or [american, decimal, probability].count(None) != 2:
         return row
     if american is not None:
-        decimal = round(american_to_decimal(american), 3) if american else 0
-        probability = round(american_to_probability(american), 4) if american else 0
+        decimal = _rounded(american_to_decimal(american), 3) if american else 0
+        probability = _rounded(american_to_probability(american), 4) if american else 0
     elif decimal is not None:
         american = decimal_to_american(decimal) if decimal > 1 else 0
-        probability = round(1 / decimal, 4) if decimal > 1 else 0
+        probability = _rounded(1 / decimal, 4) if decimal > 1 else 0
     elif probability is not None:
         american = decimal_to_american(1 / probability) if 0 < probability < 1 else 0
-        decimal = round(1 / probability, 3) if 0 < probability < 1 else 0
+        decimal = _rounded(1 / probability, 3) if 0 < probability < 1 else 0
     return {
         **row,
         "odds_american": american,
