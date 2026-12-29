@@ -111,6 +111,7 @@ def batch_body(
     market_segment: str | list[str] | None,
     competition_ids: list[str] | None,
     include_futures: bool | None,
+    odds_format: str | None,
 ) -> dict[str, Any]:
     """The JSON body of ``POST /odds/batch``, without the filters that are not set."""
     if isinstance(market_segment, list):
@@ -121,6 +122,7 @@ def batch_body(
         "market_segment": market_segment,
         "competition_ids": competition_ids,
         "include_futures": include_futures,
+        "odds_format": odds_format,
     }
     return {"event_ids": event_ids, **{k: v for k, v in filters.items() if v is not None}}
 

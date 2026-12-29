@@ -277,7 +277,7 @@ _SERVER_ODDS_PARAMS = frozenset({
     "market_segment", "market_segments", "market_type", "markets",
     "max_market_width", "max_odds", "max_odds_age", "max_opportunity_age",
     "min_ev", "min_kelly", "min_market_width", "min_odds", "min_profit",
-    "offset", "per_page", "player_name", "q", "selection", "sharp_book",
+    "odds_format", "offset", "per_page", "player_name", "q", "selection", "sharp_book",
     "season_type", "sort", "sport", "sports", "sportsbook", "sportsbooks", "sportsbooks[]",
     "state",
 })
@@ -299,6 +299,7 @@ _ODDS_KWARG_SAMPLES = {
     "limit": 1,
     "offset": 0,
     "cursor": "ZXhhbXBsZS1jdXJzb3I",
+    "odds_format": "decimal",
 }
 
 

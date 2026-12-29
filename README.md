@@ -96,6 +96,19 @@ for sportsbook, line in closing.books.items():
     print(sportsbook, line.captured_at, len(line.odds))
 ```
 
+## Price Formats
+
+`odds_format` picks the format of the price: `american`, `decimal` or `probability` (0 to 1). The API then sends that one price on each row. From February 1, 2027 it also sends one price when you name no format: the American one. The SDK works out the other two, so a row always has all three:
+
+```python
+row = client.odds.get(league="nba", market="moneyline", odds_format="decimal").data[0]
+row.odds_decimal      # 1.909, as the API sent it
+row.odds_american     # -110
+row.odds_probability  # 0.5238
+```
+
+The rows of a stream have all three as well.
+
 ## Streaming
 
 Real-time SSE streaming for odds updates and opportunity alerts (requires WebSocket add-on):

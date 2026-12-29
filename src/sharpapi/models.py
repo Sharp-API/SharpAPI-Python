@@ -6,7 +6,12 @@ from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
+from ._utils import fill_prices
+
 T = TypeVar("T")
+
+# The price formats that ``odds_format`` takes.
+OddsFormat = Literal["american", "decimal", "probability"]
 
 # Season phase as reported by the API. Omitted by the API when unknown (a
 # league without a calendar, a date outside it, or no start time); absent never
@@ -25,6 +30,15 @@ class OddsValue(BaseModel):
     american: int | float
     decimal: float
     probability: float
+
+
+class _PriceRow(BaseModel):
+    """A row with a price. The API sends it in one format, and the model has all three."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill_prices(cls, data: Any) -> Any:
+        return fill_prices(data) if isinstance(data, dict) else data
 
 
 # =============================================================================
@@ -348,7 +362,7 @@ class GameState(BaseModel):
 # =============================================================================
 
 
-class OddsLine(BaseModel):
+class OddsLine(_PriceRow):
     """A single odds line from a sportsbook.
 
     A field the API adds later is kept, and read like any other
@@ -567,11 +581,13 @@ class OddsComparisonRow(BaseModel):
 # raised ValidationError on every response.
 
 
-class BestOddsQuote(BaseModel):
+class BestOddsQuote(_PriceRow):
     """A price block as it appears inside a /odds/best row."""
 
-    american: int | float | None = None
-    decimal: float | None = None
+    american: int | float | None = Field(
+        None, validation_alias=AliasChoices("american", "odds_american")
+    )
+    decimal: float | None = Field(None, validation_alias=AliasChoices("decimal", "odds_decimal"))
     # Not sent on the quotes in ``BestOddsSelection.all_books``.
     probability: float | None = Field(
         None, validation_alias=AliasChoices("probability", "odds_probability")
@@ -631,7 +647,7 @@ class BestOddsSelection(BaseModel):
 # =============================================================================
 
 
-class EVOpportunity(BaseModel):
+class EVOpportunity(_PriceRow):
     """A positive expected value (+EV) opportunity."""
 
     id: str
@@ -757,7 +773,7 @@ class EVOpportunity(BaseModel):
 # =============================================================================
 
 
-class ArbitrageLeg(BaseModel):
+class ArbitrageLeg(_PriceRow):
     """One leg of an arbitrage opportunity."""
 
     model_config = {"extra": "allow"}
@@ -855,7 +871,7 @@ class ArbitrageOpportunity(BaseModel):
 # =============================================================================
 
 
-class MiddleSide(BaseModel):
+class MiddleSide(_PriceRow):
     """One side of a middle opportunity.
 
     Odds are **flat** on the wire — ``odds_american`` / ``odds_decimal`` /
@@ -965,7 +981,7 @@ class MiddleOpportunity(BaseModel):
 # =============================================================================
 
 
-class LowHoldSide(BaseModel):
+class LowHoldSide(_PriceRow):
     """One side of a low-hold opportunity."""
 
     model_config = {"extra": "allow"}

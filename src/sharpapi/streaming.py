@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from ._utils import fill_all_prices
 from .exceptions import AuthenticationError, StreamError
 
 logger = logging.getLogger("sharpapi.stream")
@@ -300,7 +301,7 @@ def _parse_sse(lines: Iterator[str]) -> Iterator[tuple[str, Any, str | None]]:
             # End of event
             raw = "\n".join(data_lines)
             try:
-                parsed = json.loads(raw)
+                parsed = fill_all_prices(json.loads(raw))
             except json.JSONDecodeError:
                 parsed = raw
             yield event_type, parsed, last_id
