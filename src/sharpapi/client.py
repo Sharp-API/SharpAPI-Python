@@ -45,6 +45,7 @@ from .models import (
     MiddleOpportunity,
     OddsBatch,
     OddsComparisonRow,
+    OddsFormat,
     OddsLine,
     RateLimitInfo,
     SeasonType,
@@ -208,6 +209,7 @@ class _OddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[EventOdds]]: ...
 
     @overload
@@ -226,6 +228,7 @@ class _OddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[OddsLine]]: ...
 
     def get(
@@ -243,6 +246,7 @@ class _OddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[OddsLine]] | APIResponse[list[EventOdds]]:
         """Get current odds snapshot.
 
@@ -268,6 +272,9 @@ class _OddsResource:
             offset: Pagination offset, at most 500. Use ``cursor`` to read further.
             cursor: ``pagination.next_cursor`` of the previous page, with the same
                 filters. Grouped results page by ``offset`` only.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._get("/odds", {
             "sportsbook": sportsbook,
@@ -288,6 +295,7 @@ class _OddsResource:
             "limit": limit,
             "offset": offset,
             "cursor": cursor,
+            "odds_format": odds_format,
         })
         return _parse_response(data, odds_row_model(group_by))
 
@@ -302,6 +310,7 @@ class _OddsResource:
         sportsbook: str | list[str] | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[BestOddsSelection]]:
         """Get best odds per selection across all sportsbooks.
 
@@ -322,6 +331,7 @@ class _OddsResource:
             "sportsbook": sportsbook,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return _parse_response(data, BestOddsSelection)
 
@@ -351,6 +361,7 @@ class _OddsResource:
         market_segment: str | list[str] | None = None,
         competition_ids: list[str] | None = None,
         include_futures: bool | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[OddsBatch]:
         """Get the odds of several events in one request.
 
@@ -374,6 +385,9 @@ class _OddsResource:
             competition_ids: Filter by competition ID(s).
             include_futures: Include futures markets (Enterprise plan). On another
                 plan they are left out and ``warning`` says so.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._post("/odds/batch", batch_body(
             event_ids,
@@ -382,6 +396,7 @@ class _OddsResource:
             market_segment=market_segment,
             competition_ids=competition_ids,
             include_futures=include_futures,
+            odds_format=odds_format,
         ))
         return parse_object_response(data, OddsBatch)
 
@@ -434,6 +449,7 @@ class _EVResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[EVOpportunity]]:
         """Get +EV opportunities.
 
@@ -456,6 +472,9 @@ class _EVResource:
             offset: Pagination offset.
             cursor: ``pagination.next_cursor`` of the previous page. Sent with the
                 default sort order only.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._get("/opportunities/ev", {
             "sport": sport,
@@ -473,6 +492,7 @@ class _EVResource:
             "limit": limit,
             "offset": offset,
             "cursor": cursor,
+            "odds_format": odds_format,
         })
         return _parse_response(data, EVOpportunity)
 
@@ -497,6 +517,7 @@ class _ArbitrageResource:
         group: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[ArbitrageOpportunity]]:
         """Get arbitrage opportunities.
 
@@ -514,6 +535,9 @@ class _ArbitrageResource:
             group: "best" = highest-profit per event+market.
             limit: Max results (1-200, default 50).
             offset: Pagination offset.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._get("/opportunities/arbitrage", {
             "sport": sport,
@@ -527,6 +551,7 @@ class _ArbitrageResource:
             "group": group,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return _parse_response(data, ArbitrageOpportunity)
 
@@ -551,6 +576,7 @@ class _MiddlesResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[MiddleOpportunity]]:
         """Get middle opportunities.
 
@@ -568,6 +594,9 @@ class _MiddlesResource:
             sort: Sort field ("quality" default, "ev", "probability", "middle_size").
             limit: Max results (1-200, default 50).
             offset: Pagination offset.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._get("/opportunities/middles", {
             "sport": sport,
@@ -581,6 +610,7 @@ class _MiddlesResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return _parse_response(data, MiddleOpportunity)
 
@@ -604,6 +634,7 @@ class _LowHoldResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[LowHoldOpportunity]]:
         """Get low-hold opportunities.
 
@@ -618,6 +649,9 @@ class _LowHoldResource:
             sort: Sort field ("hold" default, "market", "sport").
             limit: Max results (1-200, default 50).
             offset: Pagination offset.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = self._client._get("/opportunities/low_hold", {
             "sport": sport,
@@ -630,6 +664,7 @@ class _LowHoldResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return _parse_response(data, LowHoldOpportunity)
 
@@ -857,10 +892,14 @@ class _StreamResource:
         sport: str | list[str] | None = None,
         market: str | list[str] | None = None,
         season_type: SeasonType | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> EventStream:
         """Stream real-time odds updates.
 
         Requires WebSocket add-on or Enterprise tier.
+
+        ``odds_format`` is the price format the API sends (``"american"``,
+        ``"decimal"`` or ``"probability"``). A row has all three either way.
 
         Returns an EventStream. Use .connect() to block or .iter_events()
         to iterate.
@@ -872,6 +911,7 @@ class _StreamResource:
             "sport": sport,
             "market": market,
             "season_type": season_type,
+            "odds_format": odds_format,
         })
 
     def opportunities(
@@ -883,10 +923,13 @@ class _StreamResource:
         market: str | list[str] | None = None,
         min_ev: float | None = None,
         min_profit: float | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> EventStream:
         """Stream real-time opportunity alerts (EV, arb, middles).
 
         Requires WebSocket add-on or Enterprise tier.
+
+        ``odds_format`` works as on ``odds()``.
         """
         return self._build_stream("/stream", {
             "channel": "opportunities",
@@ -896,6 +939,7 @@ class _StreamResource:
             "market": market,
             "min_ev": min_ev,
             "min_profit": min_profit,
+            "odds_format": odds_format,
         })
 
     def all(
@@ -906,10 +950,13 @@ class _StreamResource:
         sport: str | list[str] | None = None,
         market: str | list[str] | None = None,
         season_type: SeasonType | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> EventStream:
         """Stream all data (odds + opportunities).
 
         Requires WebSocket add-on or Enterprise tier.
+
+        ``odds_format`` works as on ``odds()``.
         """
         return self._build_stream("/stream", {
             "channel": "all",
@@ -918,6 +965,7 @@ class _StreamResource:
             "sport": sport,
             "market": market,
             "season_type": season_type,
+            "odds_format": odds_format,
         })
 
     def event(
@@ -926,11 +974,16 @@ class _StreamResource:
         *,
         sportsbook: str | list[str] | None = None,
         market: str | list[str] | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> EventStream:
-        """Stream updates for a single event."""
+        """Stream updates for a single event.
+
+        ``odds_format`` works as on ``odds()``.
+        """
         return self._build_stream(f"/stream/events/{quote(event_id, safe='')}", {
             "sportsbook": sportsbook,
             "market": market,
+            "odds_format": odds_format,
         })
 
     def gamestate(self) -> EventStream:
