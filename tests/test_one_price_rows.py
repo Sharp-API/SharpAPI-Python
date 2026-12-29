@@ -97,6 +97,12 @@ def test_the_row_of_february_1():
         ({"odds_probability": 0.5}, (100, 2.0, 0.5)),
         ({"odds_probability": 0.25}, (300, 4.0, 0.25)),
         ({"odds_probability": 0.8}, (-400, 1.25, 0.8)),
+        # Ties go up: 1.3125, 1.0125 and 0.15625.
+        ({"odds_american": -320}, (-320, 1.313, 0.7619)),
+        ({"odds_american": -8000}, (-8000, 1.013, 0.9877)),
+        ({"odds_american": 540}, (540, 6.4, 0.1563)),
+        ({"odds_decimal": 6.4}, (540, 6.4, 0.1563)),
+        ({"odds_probability": 0.64}, (-178, 1.563, 0.64)),
         # No price: nothing to work out, and no division by zero.
         ({"odds_american": 0}, (0, 0, 0)),
         ({"odds_decimal": 1.0}, (0, 1.0, 0)),
