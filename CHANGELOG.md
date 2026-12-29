@@ -2,11 +2,16 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
-## Unreleased
+## 0.6.0 — 2026-12-29
 
 ### Added
 
 - The arbitrage models declare six fields the API sends. `ArbitrageLeg`: `max_bet` and `size_currency` (the largest bet the leg takes) and `price_updated_at`. `ArbitrageOpportunity`: `is_team_total`, `team_name` and `team_side`. They could already be read, as undeclared extras; now an editor and a type checker know them, and a field that is not in the answer reads `None` (`False` for `is_team_total`) instead of raising.
+- `odds_format` (`"american"`, `"decimal"` or `"probability"`) on `odds.get()`, `odds.best()`, `odds.batch()`, `ev.get()`, `arbitrage.get()`, `middles.get()`, `low_hold.get()` and on the odds and opportunity streams: the format in which the API sends the price.
+
+### Fixed
+
+- A row with one price no longer raises. The API sends such rows when a request names `odds_format`, and from February 1, 2027 also when it names none: `odds_american` only. The SDK now works out the prices that were not sent, in answers and in stream events, so `odds_american`, `odds_decimal` and `odds_probability` are there as before. Update before that day: earlier versions raise on every odds, +EV, arbitrage and middles row that has no `odds_decimal`.
 
 ## 0.5.1 — 2026-12-26
 

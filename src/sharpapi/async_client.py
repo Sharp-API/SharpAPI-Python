@@ -44,6 +44,7 @@ from .models import (
     MiddleOpportunity,
     OddsBatch,
     OddsComparisonRow,
+    OddsFormat,
     OddsLine,
     RateLimitInfo,
     SeasonType,
@@ -197,6 +198,7 @@ class _AsyncOddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[EventOdds]]: ...
 
     @overload
@@ -215,6 +217,7 @@ class _AsyncOddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[OddsLine]]: ...
 
     async def get(
@@ -232,6 +235,7 @@ class _AsyncOddsResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[OddsLine]] | APIResponse[list[EventOdds]]:
         """Get current odds snapshot."""
         data = await self._client._get("/odds", {
@@ -253,6 +257,7 @@ class _AsyncOddsResource:
             "limit": limit,
             "offset": offset,
             "cursor": cursor,
+            "odds_format": odds_format,
         })
         return parse_response(data, odds_row_model(group_by))
 
@@ -267,6 +272,7 @@ class _AsyncOddsResource:
         sportsbook: str | list[str] | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[BestOddsSelection]]:
         """Get best odds per selection across all sportsbooks.
 
@@ -287,6 +293,7 @@ class _AsyncOddsResource:
             "sportsbook": sportsbook,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return parse_response(data, BestOddsSelection)
 
@@ -316,6 +323,7 @@ class _AsyncOddsResource:
         market_segment: str | list[str] | None = None,
         competition_ids: list[str] | None = None,
         include_futures: bool | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[OddsBatch]:
         """Get the odds of several events in one request.
 
@@ -339,6 +347,9 @@ class _AsyncOddsResource:
             competition_ids: Filter by competition ID(s).
             include_futures: Include futures markets (Enterprise plan). On another
                 plan they are left out and ``warning`` says so.
+            odds_format: The price format the API sends: ``"american"``, ``"decimal"``
+                or ``"probability"``. The row has all three either way: the SDK
+                works out the other two.
         """
         data = await self._client._post("/odds/batch", batch_body(
             event_ids,
@@ -347,6 +358,7 @@ class _AsyncOddsResource:
             market_segment=market_segment,
             competition_ids=competition_ids,
             include_futures=include_futures,
+            odds_format=odds_format,
         ))
         return parse_object_response(data, OddsBatch)
 
@@ -395,6 +407,7 @@ class _AsyncEVResource:
         limit: int | None = None,
         offset: int | None = None,
         cursor: str | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[EVOpportunity]]:
         """Get +EV opportunities. Requires Pro tier or higher."""
         data = await self._client._get("/opportunities/ev", {
@@ -413,6 +426,7 @@ class _AsyncEVResource:
             "limit": limit,
             "offset": offset,
             "cursor": cursor,
+            "odds_format": odds_format,
         })
         return parse_response(data, EVOpportunity)
 
@@ -437,6 +451,7 @@ class _AsyncArbitrageResource:
         group: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[ArbitrageOpportunity]]:
         """Get arbitrage opportunities. Requires Hobby tier or higher."""
         data = await self._client._get("/opportunities/arbitrage", {
@@ -451,6 +466,7 @@ class _AsyncArbitrageResource:
             "group": group,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return parse_response(data, ArbitrageOpportunity)
 
@@ -475,6 +491,7 @@ class _AsyncMiddlesResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[MiddleOpportunity]]:
         """Get middle opportunities. Requires Pro tier or higher."""
         data = await self._client._get("/opportunities/middles", {
@@ -489,6 +506,7 @@ class _AsyncMiddlesResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return parse_response(data, MiddleOpportunity)
 
@@ -512,6 +530,7 @@ class _AsyncLowHoldResource:
         sort: str | None = None,
         limit: int | None = None,
         offset: int | None = None,
+        odds_format: OddsFormat | None = None,
     ) -> APIResponse[list[LowHoldOpportunity]]:
         """Get low-hold opportunities."""
         data = await self._client._get("/opportunities/low_hold", {
@@ -525,6 +544,7 @@ class _AsyncLowHoldResource:
             "sort": sort,
             "limit": limit,
             "offset": offset,
+            "odds_format": odds_format,
         })
         return parse_response(data, LowHoldOpportunity)
 
