@@ -2,6 +2,12 @@
 
 All notable changes to the `sharpapi` Python SDK are documented here.
 
+## Unreleased
+
+### Added
+
+- `devig_method` (`"power"`, `"multiplicative"`, `"additive"`, `"worst_case"` or `"best_case"`) on `ev.get()`, on both clients, and on the streams `opportunities()` and `all()`: how the bookmaker's margin is taken out of the sharp book's prices. The API uses `power` when it is not named.
+
 ## 0.6.1 — 2026-12-29
 
 ### Fixed

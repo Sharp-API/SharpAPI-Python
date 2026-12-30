@@ -13,6 +13,9 @@ T = TypeVar("T")
 # The price formats that ``odds_format`` takes.
 OddsFormat = Literal["american", "decimal", "probability"]
 
+# How the margin is taken out of the sharp book's prices (``devig_method``).
+DevigMethod = Literal["power", "multiplicative", "additive", "worst_case", "best_case"]
+
 # Season phase as reported by the API. Omitted by the API when unknown (a
 # league without a calendar, a date outside it, or no start time); absent never
 # means regular season.
