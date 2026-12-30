@@ -34,6 +34,7 @@ from .models import (
     ArbitrageOpportunity,
     BestOddsSelection,
     ClosingSnapshot,
+    DevigMethod,
     Event,
     EventDetail,
     EventOdds,
@@ -438,6 +439,7 @@ class _EVResource:
         league: str | list[str] | None = None,
         sportsbook: str | list[str] | None = None,
         market: str | list[str] | None = None,
+        devig_method: DevigMethod | None = None,
         min_ev: float | None = None,
         max_ev: float | None = None,
         min_market_width: float | None = None,
@@ -460,6 +462,9 @@ class _EVResource:
             league: Filter by league(s).
             sportsbook: Filter by sportsbook(s).
             market: Filter by market type(s).
+            devig_method: How the bookmaker's margin is taken out of the sharp book's
+                prices: ``"power"`` (the default), ``"multiplicative"``,
+                ``"additive"``, ``"worst_case"`` or ``"best_case"``.
             min_ev: Minimum EV percentage (default: server-side 0).
             max_ev: Maximum EV percentage.
             min_market_width: Minimum market width.
@@ -481,6 +486,7 @@ class _EVResource:
             "league": league,
             "sportsbook": sportsbook,
             "market": market,
+            "devig_method": devig_method,
             "min_ev": min_ev,
             "max_ev": max_ev,
             "min_market_width": min_market_width,
@@ -921,6 +927,7 @@ class _StreamResource:
         league: str | list[str] | None = None,
         sport: str | list[str] | None = None,
         market: str | list[str] | None = None,
+        devig_method: DevigMethod | None = None,
         min_ev: float | None = None,
         min_profit: float | None = None,
         odds_format: OddsFormat | None = None,
@@ -929,7 +936,7 @@ class _StreamResource:
 
         Requires WebSocket add-on or Enterprise tier.
 
-        ``odds_format`` works as on ``odds()``.
+        ``devig_method`` works as on ``ev.get()``, ``odds_format`` as on ``odds()``.
         """
         return self._build_stream("/stream", {
             "channel": "opportunities",
@@ -937,6 +944,7 @@ class _StreamResource:
             "league": league,
             "sport": sport,
             "market": market,
+            "devig_method": devig_method,
             "min_ev": min_ev,
             "min_profit": min_profit,
             "odds_format": odds_format,
@@ -949,6 +957,7 @@ class _StreamResource:
         league: str | list[str] | None = None,
         sport: str | list[str] | None = None,
         market: str | list[str] | None = None,
+        devig_method: DevigMethod | None = None,
         season_type: SeasonType | None = None,
         odds_format: OddsFormat | None = None,
     ) -> EventStream:
@@ -956,7 +965,7 @@ class _StreamResource:
 
         Requires WebSocket add-on or Enterprise tier.
 
-        ``odds_format`` works as on ``odds()``.
+        ``devig_method`` works as on ``ev.get()``, ``odds_format`` as on ``odds()``.
         """
         return self._build_stream("/stream", {
             "channel": "all",
@@ -964,6 +973,7 @@ class _StreamResource:
             "league": league,
             "sport": sport,
             "market": market,
+            "devig_method": devig_method,
             "season_type": season_type,
             "odds_format": odds_format,
         })
